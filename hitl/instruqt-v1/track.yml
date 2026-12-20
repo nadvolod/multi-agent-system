@@ -1,0 +1,57 @@
+slug: temporal-human-in-the-loop-python
+id: tjroalfpodsj
+title: Human in the Loop AI Agents (Python)
+teaser: A game. An AI ops agent wants to fix production. Make it ask you first, wait,
+  escalate, recover, and keep secrets.
+description: |-
+  One game screen. An AI ops agent, built with the OpenAI Agents SDK on
+  Temporal, works production incidents. Every risky change needs your yes.
+  Six short Missions, one Temporal pattern each:
+
+  1. Approve it: a tool waits for an approval Update, even while the agent is stopped.
+  2. Nobody answered: an approval times out and escalates.
+  3. Two keys: a high-risk change needs two approvals.
+  4. Target down: a failed action asks you what to do.
+  5. Long incident: a long chat continues as new without forgetting.
+  6. Seal the chat: a Payload Codec and a Codec Server.
+
+  Everything is real: a Temporal dev server, the Temporal UI, an LLM, and your
+  own Python Worker. Every Deploy runs your code against tests first.
+
+  **Prerequisite:** Temporal Essentials. Building AI Agents with Temporal is
+  recommended, not required.
+icon: ""
+tags:
+- agents
+- python
+- human-in-the-loop
+- temporal
+- ai
+- game
+owner: temporal
+developers:
+- nikolay.advolodkin@temporal.io
+maintenance: true
+skipping_enabled: true
+idle_timeout: 3600
+timelimit: 3600
+lab_config:
+  extend_ttl: 900
+  sidebar_enabled: true
+  feedback_recap_enabled: true
+  feedback_tab_enabled: true
+  loadingMessages:
+  - Starting the Temporal dev server...
+  - Waking the ops agent...
+  - Breaking payments-api on purpose...
+  - Paging on-call...
+  - Minting your LLM key...
+  - Almost ready...
+  theme:
+    name: modern-dark
+  override_challenge_layout: false
+  hideStopButton: false
+  default_layout: AssignmentRight
+  default_layout_sidebar_size: 25
+checksum: "11041200629625751091"
+enhanced_loading: false

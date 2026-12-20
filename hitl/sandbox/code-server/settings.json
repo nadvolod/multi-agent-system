@@ -1,0 +1,26 @@
+{
+  "workbench.colorTheme": "Default Dark Modern",
+  "workbench.startupEditor": "none",
+  "workbench.tips.enabled": false,
+  "workbench.enableExperiments": false,
+  "security.workspace.trust.enabled": false,
+  "telemetry.telemetryLevel": "off",
+  "extensions.ignoreRecommendations": true,
+  "update.mode": "none",
+  "editor.minimap.enabled": false,
+  "editor.fontSize": 13,
+  "editor.formatOnSave": true,
+  "files.autoSave": "off",
+  "files.exclude": {
+    "**/.venv": true,
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "**/*.bak": true
+  },
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true
+  },
+  "basedpyright.analysis.typeCheckingMode": "basic",
+  "terminal.integrated.cwd": "/root/workshop/human-in-the-loop/exercise"
+}

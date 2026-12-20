@@ -1,0 +1,33 @@
+[project]
+name = "human-in-the-loop"
+version = "0.1.0"
+description = "Human-in-the-loop AI agents on Temporal: approvals, timeouts, failures, long chats, encryption"
+requires-python = ">=3.12"
+dependencies = ["temporalio[openai-agents]>=1.36.0", "cryptography>=45", "httpx>=0.27"]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=1.1"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+# One dev server for the whole run: tests share a session event loop.
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+pythonpath = ["."]
+# One marker per Mission. The gated Check runs challenge1..challengeN (ADR 0002).
+markers = [
+    "challenge1: TODO 1, a risky tool waits for an approval",
+    "challenge2: TODO 2, an approval times out and escalates",
+    "challenge3: TODO 3, a high-risk change needs two approvals",
+    "challenge4: TODO 4, a failed action asks the human",
+    "challenge5: TODO 5, a long incident continues as new",
+    "challenge6: TODO 6, every Payload is encrypted",
+]
+
+[tool.basedpyright]
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "standard"

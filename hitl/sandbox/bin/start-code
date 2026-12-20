@@ -1,0 +1,18 @@
+#!/bin/bash
+# ABOUTME: (Re)start VS Code in the browser on 127.0.0.1:8443, open on the Exercise.
+# Caddy serves it to the learner under /code on 8080. The Exercise's venv comes first on
+# PATH, so basedpyright, the terminal and `python` all see the Workshop's packages.
+set -uo pipefail
+EX=/root/workshop/human-in-the-loop/exercise
+pkill -f "code-server.*8443" || true
+sleep 0.5
+PATH="$EX/.venv/bin:$PATH" nohup code-server --bind-addr 127.0.0.1:8443 --auth none \
+    --disable-telemetry --disable-update-check "$EX" > /tmp/code-server.log 2>&1 &
+disown || true
+for i in $(seq 1 60); do
+    curl -sf -o /dev/null http://127.0.0.1:8443/healthz && { echo "VS Code is up on 8443"; exit 0; }
+    sleep 1
+done
+echo "==> WARNING: VS Code did not start on 8443." >&2
+tail -30 /tmp/code-server.log >&2 || true
+exit 1

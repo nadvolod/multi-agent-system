@@ -1,0 +1,21 @@
+# One port for Instruqt's service tab: the game, and VS Code under /code.
+#   :8080  /code/*  -> code-server on 127.0.0.1:8443 (prefix stripped; it uses relative URLs)
+#          else     -> the game on 127.0.0.1:8081 (it serves the Temporal UI under /ui itself)
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	redir /code /code/
+	handle_path /code/* {
+		reverse_proxy 127.0.0.1:8443 {
+			# code-server refuses a websocket whose Origin doesn't match the Host it sees, and
+			# behind Instruqt's proxy the two differ. The request is same-origin for the learner.
+			header_up -Origin
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8081
+	}
+}

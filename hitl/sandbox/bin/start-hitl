@@ -1,0 +1,20 @@
+#!/bin/bash
+# ABOUTME: (Re)start the Human in the Loop game server on 8081 (Caddy serves it on 8080).
+# It starts the agent's Worker and the Temporal UI itself, so it needs the dev server up.
+# Reads the LLM settings the setup script wrote to /root/.litellm-env, if any.
+set -uo pipefail
+pkill -f "hitl.server" || true
+# Wait for the old server to let go of 8081, or the check below sees it, not the new one.
+for i in $(seq 1 20); do pgrep -f "hitl.server" >/dev/null || break; sleep 0.5; done
+pkill -9 -f "hitl.server" || true
+[ -f /root/.litellm-env ] && set -a && . /root/.litellm-env && set +a
+cd /opt/hitl
+HITL_PORT=8081 nohup uv run --frozen python -m hitl.server > /tmp/hitl.log 2>&1 &
+disown || true
+for i in $(seq 1 60); do
+    curl -sf -o /dev/null http://127.0.0.1:8081/api/state && { echo "Human in the Loop is up on 8081"; exit 0; }
+    sleep 1
+done
+echo "==> WARNING: Human in the Loop did not start on 8081." >&2
+tail -30 /tmp/hitl.log >&2 || true
+exit 1

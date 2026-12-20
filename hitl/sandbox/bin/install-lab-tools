@@ -1,0 +1,28 @@
+#!/bin/bash
+# ABOUTME: Installs VS Code in the browser (code-server) with its Python extensions, and
+# Caddy, unless the Sandbox Image already has them. A rebuilt image bakes them in; until
+# then the lab's setup installs them here, so the published image keeps working.
+set -euo pipefail
+ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
+CADDY_VERSION="${CADDY_VERSION:-2.8.4}"
+
+if ! command -v code-server >/dev/null 2>&1; then
+    echo "==> Installing code-server"
+    # The standalone release (no system packages), into /usr/local. Pin with CODE_SERVER_VERSION.
+    curl -fsSL --retry 5 https://code-server.dev/install.sh \
+        | sh -s -- --method=standalone --prefix=/usr/local ${CODE_SERVER_VERSION:+--version "$CODE_SERVER_VERSION"}
+fi
+# Open VSX has these; Microsoft's Pylance is not allowed outside VS Code, so basedpyright
+# gives completions and type errors, and Ruff formats on save.
+for ext in detachhead.basedpyright charliermarsh.ruff; do
+    code-server --list-extensions 2>/dev/null | grep -qi "^${ext}$" || code-server --install-extension "$ext" >/dev/null 2>&1 || echo "==> WARNING: could not install $ext" >&2
+done
+mkdir -p /root/.local/share/code-server/User
+cp /usr/local/share/hitl/code-server-settings.json /root/.local/share/code-server/User/settings.json
+
+if ! command -v caddy >/dev/null 2>&1; then
+    echo "==> Installing Caddy ${CADDY_VERSION}"
+    curl -fsSL --retry 5 "https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_linux_${ARCH}.tar.gz" \
+        | tar -xz -C /usr/local/bin caddy
+fi
+echo "==> Lab tools ready"

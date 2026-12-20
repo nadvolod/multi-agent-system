@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Human in the Loop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="static/game.css">
+</head>
+<body>
+<!-- One screen inside Instruqt 2.0: the Mission's instructions and its Check live in
+     Instruqt's own row under this page. Left: the ops agent, then Production and
+     Approvals. Right: VS Code (code-server under /code) and the Temporal UI (/ui). -->
+<main id="split">
+  <section id="app">
+    <div class="zone agent" aria-label="Ops agent">
+      <div class="zone-head">
+        <span class="zone-name"><span class="swatch"></span>Ops agent</span>
+        <span class="zone-sub">The AI you chat with.</span>
+        <span class="file" id="chat-id"></span>
+      </div>
+      <div class="panel chat">
+        <div class="log" id="log" aria-live="polite"></div>
+        <div class="compose">
+          <div class="chips" id="chips"></div>
+          <form class="input-row" id="compose">
+            <input id="say" autocomplete="off" placeholder="Message the ops agent" aria-label="Message the ops agent">
+            <button class="btn" id="send" type="submit">Send</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="zone system" aria-label="Production">
+        <div class="zone-head">
+          <span class="zone-name"><span class="swatch"></span>Production</span>
+          <span class="zone-sub">What the agent changes.</span>
+        </div>
+        <div class="services" id="services"></div>
+        <div class="controls" id="controls"></div>
+      </div>
+      <div class="zone you approvals" aria-label="Approvals">
+        <div class="zone-head">
+          <span class="zone-name"><span class="swatch"></span>Approvals</span>
+          <span class="zone-sub">You decide.</span>
+        </div>
+        <div id="inbox"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="work" aria-label="Your code and Temporal">
+    <div class="work-head">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" class="tab" id="tab-code" aria-selected="true" aria-controls="code">VS Code</button>
+        <button type="button" role="tab" class="tab" id="tab-ui" aria-selected="false" aria-controls="temporal-ui">Temporal UI</button>
+      </div>
+      <span class="codec-copy" id="codec-copy" hidden>Codec Server <input id="codec-url" readonly size="22" aria-label="Codec Server address"><button class="btn" type="button" id="copy-codec">Copy</button></span>
+      <span class="st" id="deploy-st"></span>
+      <button class="btn" id="deploy" type="button" title="Run your tests, then restart the agent's Worker with your code"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>Deploy</button>
+    </div>
+    <div class="frames">
+      <iframe id="code" title="VS Code" src="code/?folder=/root/workshop/human-in-the-loop/exercise"></iframe>
+      <iframe id="temporal-ui" title="Temporal UI" src="ui/namespaces/default/workflows" hidden></iframe>
+    </div>
+  </section>
+</main>
+
+<div id="toast" hidden></div>
+<div id="offline" class="offline" hidden>Reconnecting to the game…</div>
+
+<script src="static/coach.js"></script>
+<script src="static/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+#!/bin/bash
+# ABOUTME: Skip. Plays every Mission through the game's own API: HQ patches the
+# TODO, then the chat, approvals, Control Panel and Temporal UI facts each
+# Mission needs. Skip switches the agent to the scripted model first, so it
+# never depends on what an LLM says; the game keeps its progress across the
+# restart.
+set -euo pipefail
+if [ -f /root/.litellm-env ] && ! grep -q '^AGENT_MODEL=scripted$' /root/.litellm-env; then
+    sed -i '/^AGENT_MODEL=/d' /root/.litellm-env
+    echo "AGENT_MODEL=scripted" >> /root/.litellm-env
+    start-hitl
+fi
+exec python3 /opt/hitl/solve.py

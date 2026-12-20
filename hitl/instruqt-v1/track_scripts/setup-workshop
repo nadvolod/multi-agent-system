@@ -1,0 +1,46 @@
+#!/bin/bash
+# ABOUTME: Track-level setup. Mints the learner's LLM key, starts the Temporal
+# dev server, then Human in the Loop on 8080, which starts the agent's Worker.
+set -uo pipefail
+
+until [ -f /opt/instruqt/bootstrap/host-bootstrap-completed ]; do
+    sleep 1
+done
+
+# A per-learner LiteLLM key with a budget, the same broker as the AI agents
+# Track. If it fails, the game runs the scripted model and says so in its HUD.
+export INSTRUQT_BROKER_URL="${INSTRUQT_BROKER_URL:-https://litellm-broker-instruqt.tmprl-demo.cloud}"
+export INSTRUQT_BROKER_KEY_ID="${INSTRUQT_BROKER_KEY_ID:-v1}"
+export INSTRUQT_LITELLM_TRACK_ID="${INSTRUQT_LITELLM_TRACK_ID:-${INSTRUQT_TRACK_SLUG:-temporal-human-in-the-loop-python}}"
+BROKER="${SECRET_BROKER_BASE_URL:-https://tmprl-dem-cld-secret-broker-429214323166-us-west-1.s3.us-west-1.amazonaws.com/secret-broker}"
+if [ -n "${TEMPORAL_LITELLM_BROKER_SECRET:-}" ] \
+    && curl -fsSL --retry 5 --retry-all-errors "$BROKER/${SECRET_BROKER_VERSION:-main}/install.sh" -o /tmp/install-secret-broker.sh \
+    && SECRET_BROKER_BASE_URL="$BROKER" SECRET_BROKER_VERSION="${SECRET_BROKER_VERSION:-main}" sh /tmp/install-secret-broker.sh \
+    && secret-broker litellm --duration=1d --budget=5; then
+    # The broker writes OPENAI_MODEL into the file; read it from there.
+    MODEL="$(. /root/.litellm-env >/dev/null 2>&1; echo "${OPENAI_MODEL:-gpt-4o}")"
+    # One real call before the game uses it, so a key or model the gateway
+    # rejects falls back to the scripted model instead of a silent agent.
+    if (set -a; . /root/.litellm-env; set +a; AGENT_MODEL="$MODEL" python3 - <<'PY'
+import json, os, urllib.request
+base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+body = {"model": os.environ["AGENT_MODEL"], "messages": [{"role": "user", "content": "Say ok."}], "max_tokens": 5}
+req = urllib.request.Request(base + "/chat/completions", data=json.dumps(body).encode(),
+    headers={"Content-Type": "application/json", "Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]})
+urllib.request.urlopen(req, timeout=30).read()
+PY
+    ); then
+        echo "==> LLM check passed: ${MODEL}"
+        echo "AGENT_MODEL=${MODEL}" >> /root/.litellm-env
+    else
+        echo "==> LLM check failed for ${MODEL}; the game runs the scripted model." >&2
+        echo "AGENT_MODEL=scripted" >> /root/.litellm-env
+    fi
+else
+    echo "==> No LLM key; the game runs the scripted model." >&2
+    echo "AGENT_MODEL=scripted" > /root/.litellm-env
+fi
+
+start-dev-server || true
+start-hitl || true
+echo "==> Track setup complete."

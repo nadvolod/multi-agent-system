@@ -1,0 +1,18 @@
+version: "3"
+containers:
+- name: workshop
+  # Pinned by digest, not :latest. A moving tag lets a sandbox boot a cached older
+  # image. Re-pin after every rebuild with:
+  #   docker buildx imagetools inspect ghcr.io/nadvolod/hitl-python-sandbox:latest --format "{{.Manifest.Digest}}"
+  image: ghcr.io/nadvolod/hitl-python-sandbox@sha256:329c3613b475fdef937e57021af18cf479bf348e1589178845884b3f866e3c87
+  shell: /bin/bash
+  # A Temporal dev server, the Temporal UI, the agent's Python Worker, the game
+  # server and pytest Checks.
+  memory: 4096
+  # Every port a tab points at MUST be listed here.
+  ports:
+  - 8080   # Human in the Loop, the only tab
+# Mints a per-learner LLM key with a budget (the same broker as the AI agents
+# Track). Without it the game runs the scripted model.
+secrets:
+- name: TEMPORAL_LITELLM_BROKER_SECRET

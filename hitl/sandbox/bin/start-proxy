@@ -1,0 +1,15 @@
+#!/bin/bash
+# ABOUTME: (Re)start Caddy on 8080: the game, and VS Code under /code, on one port, so the
+# game's page can frame VS Code and Instruqt needs one service tab.
+set -uo pipefail
+pkill -x caddy || true
+sleep 0.3
+nohup caddy run --config /usr/local/share/hitl/Caddyfile --adapter caddyfile > /tmp/caddy.log 2>&1 &
+disown || true
+for i in $(seq 1 30); do
+    curl -sf -o /dev/null http://127.0.0.1:8080/api/state && { echo "Caddy is up on 8080"; exit 0; }
+    sleep 1
+done
+echo "==> WARNING: Caddy did not answer on 8080." >&2
+tail -30 /tmp/caddy.log >&2 || true
+exit 1

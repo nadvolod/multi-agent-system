@@ -1,0 +1,6 @@
+#!/bin/bash
+# ABOUTME: Stop the agent's Worker if it is running. One pkill
+# per pattern: `pkill -f "a|b"` is a GNU-ism that kills nothing on macOS.
+pkill -f "hitl/warm_worker.py" 2>/dev/null || true
+pkill -f "python worker.py" || true
+sleep 1

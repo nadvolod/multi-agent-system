@@ -1,0 +1,30 @@
+#!/bin/bash
+# ABOUTME: (Re)start the Temporal dev server with an empty, in-memory history.
+# gRPC on 7233. Temporal suggests continue-as-new after a short chat (Mission 5).
+set -uo pipefail
+
+pkill -f "temporal server start-dev --ip" || true  # not the game's test server
+for i in $(seq 1 20); do
+    pgrep -f "temporal server start-dev --ip" >/dev/null || break
+    sleep 0.5
+done
+
+nohup temporal server start-dev \
+    --ip 0.0.0.0 \
+    --port 7233 \
+    --ui-port 8233 \
+    --log-level warn \
+    --dynamic-config-value limit.historyCount.suggestContinueAsNew=150 \
+    > /tmp/temporal-server.log 2>&1 &
+disown || true
+
+for i in $(seq 1 120); do
+    if temporal operator cluster health --address 127.0.0.1:7233 >/dev/null 2>&1; then
+        echo "Temporal dev server healthy on 7233"
+        exit 0
+    fi
+    sleep 1
+done
+echo "==> WARNING: Temporal dev server did not become healthy in 120s." >&2
+tail -30 /tmp/temporal-server.log >&2 || true
+exit 1
