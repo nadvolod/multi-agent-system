@@ -4,7 +4,7 @@
 # the learner's LLM key, then starts the dev server, VS Code, the game and Caddy.
 set -uo pipefail
 REPO="${SOURCE_REPO:-nadvolod/multi-agent-system}"
-BRANCH="${SOURCE_BRANCH:-instruqt-v2-hitl}"
+BRANCH="${SOURCE_BRANCH:-main}"
 
 # --- this branch's game and scripts --------------------------------------------------
 echo "==> Fetching ${REPO}@${BRANCH}"

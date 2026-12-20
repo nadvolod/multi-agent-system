@@ -12,7 +12,7 @@ layout planned for the multi-agent workshop:
 ## Try it
 
 1. In Instruqt 2.0, create a lab from GitHub: repository `nadvolod/multi-agent-system`,
-   branch `instruqt-v2-hitl`, directory `/hitl/instruqt`.
+   branch `main`, directory `/hitl/instruqt`.
 2. Start it. Setup takes a few minutes the first time: it fetches this branch's game,
    installs VS Code (code-server) and Caddy on the published Sandbox Image, then starts
    everything.

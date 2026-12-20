@@ -49,7 +49,7 @@ resource "lab" "main" {
     timeout = "15m"
     environment = {
       SOURCE_REPO   = "nadvolod/multi-agent-system"
-      SOURCE_BRANCH = "instruqt-v2-hitl"
+      SOURCE_BRANCH = "main"
       # With the team secret below configured, the agent uses a real LLM. Without it, the
       # game runs its scripted model, which is enough to try the layout.
       # TEMPORAL_LITELLM_BROKER_SECRET = resource.secret.litellm_broker.value
