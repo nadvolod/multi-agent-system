@@ -4,4 +4,6 @@
 pkill -f "hitl.server" 2>/dev/null || true
 pkill -f "hitl/warm_worker.py" 2>/dev/null || true
 pkill -f "python worker.py" 2>/dev/null || true
+pkill -f "code-server" 2>/dev/null || true
+pkill -x caddy 2>/dev/null || true
 echo "Human in the Loop cleanup: OK"

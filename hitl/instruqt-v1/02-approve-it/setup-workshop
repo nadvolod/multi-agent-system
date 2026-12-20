@@ -1,0 +1,3 @@
+#!/bin/bash
+# ABOUTME: Loads Mission 1 into the game when this Challenge opens.
+exec hitl-mission load 1

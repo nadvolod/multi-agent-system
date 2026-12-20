@@ -70,7 +70,8 @@ game/
 sandbox/
   Dockerfile           the Sandbox Image: Temporal CLI, ui-server, both code trees, the game
   bin/                 workshop-check, workshop-solve, start-dev-server, stop-app, start-hitl
-instruqt/              one Challenge, one tab (Human in the Loop, 8080)
+instruqt/              Instruqt 2.0 lab: one page per Mission, game on top, instructions below
+instruqt-v1/           classic Track: one Challenge per Mission, same game and setup
 ```
 
 ## Prove it

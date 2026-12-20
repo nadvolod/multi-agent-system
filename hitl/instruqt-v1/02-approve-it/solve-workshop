@@ -1,0 +1,3 @@
+#!/bin/bash
+# ABOUTME: Solve for me: HQ patches and deploys TODO 1, and the game counts Mission 1 done.
+exec hitl-mission solve 1

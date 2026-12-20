@@ -1,0 +1,3 @@
+#!/bin/bash
+# ABOUTME: Nothing to solve on the welcome page; its Check only needs the lab up.
+exit 0

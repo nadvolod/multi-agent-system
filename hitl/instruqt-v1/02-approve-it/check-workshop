@@ -1,0 +1,6 @@
+#!/bin/bash
+# ABOUTME: Mission 1 passes its tests, the game saw the step happen, and the Mission is
+# complete. Reports the first one missing.
+exec hitl-mission check 1 restarted \
+    "While the approval waits, Stop the Worker in Production, then Start it again." \
+    "Approve the card in Approvals, then follow the glowing ring to the end of Mission 1."

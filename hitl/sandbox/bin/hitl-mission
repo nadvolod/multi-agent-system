@@ -1,0 +1,69 @@
+#!/bin/bash
+# ABOUTME: One Mission as a classic Instruqt Challenge: load it into the game, Check it, or
+# Solve it. The classic Track's Challenge scripts are one line each that call this.
+#
+#   hitl-mission load  <N>
+#   hitl-mission check <N> <flag> "<flag not seen message>" "<not complete message>"
+#   hitl-mission solve <N>
+#
+# A classic Check is one pass or fail with one message, so `check` tests what the Instruqt
+# 2.0 task's three conditions test, in the same order, and reports the first one missing:
+# the Mission's tests (workshop-check, ADR 0002), the step the game saw happen, then the
+# game counting the Mission complete. Each reads real state, never what the page says.
+set -uo pipefail
+GAME=http://127.0.0.1:8080
+EXERCISE=/root/workshop/human-in-the-loop/exercise
+
+fail() {
+    if command -v fail-message >/dev/null 2>&1; then fail-message "$1"; else echo "FAIL: $1" >&2; fi
+    exit 1
+}
+
+goto() {
+    curl -sf -X POST -H 'Content-Type: application/json' -d "{\"mission\": $1}" "$GAME/api/mission"
+}
+
+CMD="${1:?usage: hitl-mission load|check|solve <N> ...}"
+N="${2:?usage: hitl-mission load|check|solve <N> ...}"
+
+case "$CMD" in
+load)
+    # Wait for the game: a learner can be faster than a cold start.
+    for i in $(seq 1 120); do
+        OUT="$(goto "$N")" && echo "$OUT" | grep -q '"ok": *true' && { echo "Mission $N loaded"; exit 0; }
+        sleep 1
+    done
+    echo "The game did not load Mission $N. Last answer: ${OUT:-none}" >&2
+    exit 1
+    ;;
+check)
+    FLAG="${3:?flag}"; FLAG_MSG="${4:?message}"; DONE_MSG="${5:?message}"
+    workshop-check "$EXERCISE" "$N" >/dev/null || exit 1
+    STATE="$(curl -sf "$GAME/api/state")" || fail "Mission Control isn't answering. Reload its tab, then Check again."
+    echo "$STATE" | M="$N" F="$FLAG" python3 -c '
+import json, os, sys
+s = json.load(sys.stdin)
+m = int(os.environ["M"])
+sys.exit(0 if m in s["done"] or (s["mission"] == m and os.environ["F"] in s["flags"]) else 1)' \
+        || fail "$FLAG_MSG"
+    echo "$STATE" | M="$N" python3 -c '
+import json, os, sys
+sys.exit(0 if int(os.environ["M"]) in json.load(sys.stdin)["done"] else 1)' \
+        || fail "$DONE_MSG"
+    echo "PASS: Mission $N"
+    ;;
+solve)
+    # HQ patches and deploys this Mission's TODO from the Solution, and the game counts the
+    # Mission done. The learner's other TODOs stay as they wrote them.
+    goto "$N" >/dev/null || true
+    curl -sf -X POST "$GAME/api/solve" --max-time 300 | python3 -c '
+import json, sys
+r = json.load(sys.stdin)
+print(r)
+sys.exit(0 if r.get("ok") else 1)'
+    ;;
+*)
+    echo "usage: hitl-mission load|check|solve <N> ..." >&2
+    exit 2
+    ;;
+esac

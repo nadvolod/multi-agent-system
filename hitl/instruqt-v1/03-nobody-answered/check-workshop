@@ -1,0 +1,6 @@
+#!/bin/bash
+# ABOUTME: Mission 2 passes its tests, the game saw the step happen, and the Mission is
+# complete. Reports the first one missing.
+exec hitl-mission check 2 escalated \
+    "Send the request and let on-call's 20 seconds run out, then approve as the manager." \
+    "Approve as the manager, then follow the glowing ring to the end of Mission 2."

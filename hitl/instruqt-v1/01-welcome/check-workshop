@@ -1,0 +1,11 @@
+#!/bin/bash
+# ABOUTME: Passes once Mission Control and VS Code both answer through the one tab, so a
+# learner never starts Mission 1 on a lab that didn't come up.
+set -uo pipefail
+fail() {
+    if command -v fail-message >/dev/null 2>&1; then fail-message "$1"; else echo "FAIL: $1" >&2; fi
+    exit 1
+}
+curl -sf -o /dev/null http://127.0.0.1:8080/api/state || fail "Mission Control isn't answering yet. Wait a few seconds, reload its tab, then Check again."
+curl -sf -o /dev/null http://127.0.0.1:8080/code/ || fail "VS Code isn't answering yet. Wait a few seconds, then Check again."
+echo "PASS: the lab is up"
