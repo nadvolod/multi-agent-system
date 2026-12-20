@@ -18,10 +18,10 @@ description: |-
   recommended, not required.
 icon: ""
 tags:
-- agents
-- python
-- human-in-the-loop
 - temporal
+- python
+- agents
+- human-in-the-loop
 - ai
 - game
 owner: temporal
@@ -50,5 +50,5 @@ lab_config:
   hideStopButton: false
   default_layout: AssignmentLeft
   default_layout_sidebar_size: 27
-checksum: "11041200629625751091"
+checksum: "1332948373593251877"
 enhanced_loading: false

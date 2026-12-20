@@ -1,5 +1,6 @@
 ---
 slug: welcome
+id: x02nznybqxni
 type: challenge
 title: Welcome to Mission Control
 teaser: Meet the ops agent, the screen you'll work in, and how each Mission is checked.
@@ -14,16 +15,18 @@ notes:
 
     **Author:** [Nikolay Advolodkin](https://www.linkedin.com/in/nikolayadvolodkin/), Staff Developer Advocate
 tabs:
-- title: Mission Control
+- id: xv2bknyhv1qa
+  title: Mission Control
   type: service
   hostname: workshop
   path: /
   port: 8080
 difficulty: intermediate
+timelimit: 600
 lab_config:
   default_layout: AssignmentLeft
   default_layout_sidebar_size: 27
-timelimit: 600
+enhanced_loading: null
 ---
 
 # Human in the Loop

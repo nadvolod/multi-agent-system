@@ -1,5 +1,6 @@
 ---
 slug: approve-it
+id: tyrvnea16mvy
 type: challenge
 title: Mission 1 · Approve it
 teaser: Make the agent wait for your approval, even while its Worker is down.
@@ -11,16 +12,18 @@ notes:
     The agent asked to restart payments-api and is waiting for your yes. Its
     Worker crashes. Does the request survive?
 tabs:
-- title: Mission Control
+- id: s8fg69uoybkp
+  title: Mission Control
   type: service
   hostname: workshop
   path: /
   port: 8080
 difficulty: intermediate
+timelimit: 1200
 lab_config:
   default_layout: AssignmentLeft
   default_layout_sidebar_size: 27
-timelimit: 1200
+enhanced_loading: null
 ---
 
 # Mission 1 · Approve it

@@ -1,5 +1,6 @@
 ---
 slug: nobody-answered
+id: u1mepbfsppcn
 type: challenge
 title: Mission 2 · Nobody answered
 teaser: Escalate to the manager when on-call doesn't answer in time.
@@ -11,16 +12,18 @@ notes:
     On-call is asleep. Without a timeout the agent waits forever, and search
     stays overloaded.
 tabs:
-- title: Mission Control
+- id: bxyavtjjc7b6
+  title: Mission Control
   type: service
   hostname: workshop
   path: /
   port: 8080
 difficulty: intermediate
+timelimit: 1200
 lab_config:
   default_layout: AssignmentLeft
   default_layout_sidebar_size: 27
-timelimit: 1200
+enhanced_loading: null
 ---
 
 # Mission 2 · Nobody answered
