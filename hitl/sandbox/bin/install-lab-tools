@@ -20,6 +20,8 @@ for ext in detachhead.basedpyright charliermarsh.ruff ms-python.vscode-python-en
 done
 mkdir -p /root/.local/share/code-server/User
 cp /usr/local/share/hitl/code-server-settings.json /root/.local/share/code-server/User/settings.json
+# The lab's own extension: opens the Mission's TODO and tints its lines.
+install-hitl-coach || echo "==> WARNING: could not install the hitl-coach extension" >&2
 
 if ! command -v caddy >/dev/null 2>&1; then
     echo "==> Installing Caddy ${CADDY_VERSION}"

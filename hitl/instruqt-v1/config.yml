@@ -8,7 +8,7 @@ containers:
   shell: /bin/bash
   # A Temporal dev server, the Temporal UI, the agent's Python Worker, the game,
   # VS Code (code-server), Caddy and pytest Checks.
-  memory: 6144
+  memory: 8192
   # Every port a tab points at MUST be listed here.
   ports:
   - 8080   # Caddy: the game on /, VS Code on /code. The only tab.

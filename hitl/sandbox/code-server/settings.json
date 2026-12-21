@@ -24,5 +24,7 @@
   "basedpyright.analysis.typeCheckingMode": "basic",
   "terminal.integrated.cwd": "/root/workshop/human-in-the-loop/exercise",
   "chat.disableAIFeatures": true,
-  "python.defaultInterpreterPath": "/root/workshop/human-in-the-loop/exercise/.venv/bin/python"
+  "python.defaultInterpreterPath": "/root/workshop/human-in-the-loop/exercise/.venv/bin/python",
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
+  "workbench.auxiliaryBar.defaultVisibility": "hidden"
 }

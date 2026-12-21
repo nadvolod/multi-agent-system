@@ -100,13 +100,41 @@ function pointUi(step) {
 }
 
 // --- steps ----------------------------------------------------------------------------------
-// The code steps point at the VS Code panel: its editor is its own app, so the ring goes
-// around the whole panel and the tip names the file and the TODO.
+// The code steps point at the TODO's own lines in VS Code. VS Code is framed from this
+// origin, so its page is readable: find the editor lines holding `# TODO N start` and
+// `# TODO N end` and ring the block between them. The lab's hitl-coach extension opens the
+// file and scrolls the block into view. If the block isn't on screen, ring the whole panel.
+function todoLines() {
+  const frame = $("code");
+  let doc;
+  try { doc = frame.contentDocument; } catch { return null; }
+  if (!doc || frame.hidden || !S.todo) return null;
+  const t = S.todo.trim().replace(/\s+/g, "\\s*");
+  const start = new RegExp(`#\\s*${t} start\\b`), end = new RegExp(`#\\s*${t} end\\b`);
+  const text = (el) => el.textContent.replace(/\u00a0/g, " ");
+  for (const ed of doc.querySelectorAll(".monaco-editor")) {
+    const guard = ed.querySelector(".overflow-guard");
+    if (!guard) continue;
+    const lines = [...ed.querySelectorAll(".view-lines .view-line")];
+    const a = lines.find((l) => start.test(text(l)));
+    const b = lines.find((l) => end.test(text(l)));
+    if (!a && !b) continue;
+    const g = guard.getBoundingClientRect();
+    if (!g.width || !g.height) continue;
+    const top = a ? a.getBoundingClientRect().top : g.top;
+    const bottom = b ? b.getBoundingClientRect().bottom : g.bottom;
+    const left = (ed.querySelector(".lines-content") || guard).getBoundingClientRect().left;
+    const box = { left: Math.max(left, g.left), top: Math.max(top, g.top), right: g.right - 14, bottom: Math.min(bottom, g.bottom) };
+    if (box.bottom - box.top < 8) continue;
+    return { ownerDocument: doc, getBoundingClientRect: () => box };
+  }
+  return null;
+}
 function failTip() {
   const m = (S.deploy_message || "").replace(/\s*In \w+\.py, TODO \w+:\s*/, " Fix: ");
   return m ? `Not yet. ${m}` : `Not yet. ${S.ask || `Fill in ${S.todo}.`}`;
 }
-const EDIT = () => ({ key: "edit", tab: "code", el: () => $("code"),
+const EDIT = () => ({ key: "edit", tab: "code", el: () => todoLines() || $("code"),
   tip: S.syntax ? `Python can't read line ${S.syntax.line} of ${S.file}: ${S.syntax.message.replace(/^\w+Error: /, "")}.`
     : S.deploy_message ? failTip()
     : `Open ${S.file} and fill ${S.todo}. ${S.ask || ""} Save, then Deploy.`,

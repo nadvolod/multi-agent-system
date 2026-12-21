@@ -26,7 +26,7 @@ Locally, without Instruqt: `instruqt lab format` and `instruqt lab validate` in 
 | Piece | Where |
 | --- | --- |
 | Lab, chapter, pages, setup | `main.hcl`, `pages.hcl`, `instructions/` |
-| Container (published image, 6 GB) | `sandbox.hcl` |
+| Container (published image, 8 GB) | `sandbox.hcl` |
 | One service tab on 8080, two-row layouts | `tabs.hcl`, `layouts.hcl` |
 | Checks and Solve for me per Mission | `tasks.hcl`, `scripts/mission/` |
 | Caddy: game on `/`, VS Code on `/code` | `../sandbox/Caddyfile` |

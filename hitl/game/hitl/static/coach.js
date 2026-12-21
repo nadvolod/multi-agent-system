@@ -1,8 +1,8 @@
 // Coach marks: a ring around the one thing to do next, and a short instruction beside it.
 //
 // game.js decides the step; this draws it. A target is an element in the page, an
-// element inside the framed Temporal UI (same origin, so its DOM is readable), or a
-// plain rect. Iframe rects are offset by the frame's position, and a target scrolled
+// element inside a framed page (the Temporal UI or VS Code: same origin, so its DOM is
+// readable), or a plain rect. Iframe rects are offset by the frame's position, and a target scrolled
 // away inside the frame is scrolled into view, a few times, then left alone.
 "use strict";
 
@@ -14,11 +14,13 @@ const Coach = (() => {
     let r = target.getBoundingClientRect ? target.getBoundingClientRect() : target;
     if (r.width === 0 && r.height === 0) return null;
     if (target.ownerDocument && target.ownerDocument !== document) {
-      const f = document.getElementById("temporal-ui").getBoundingClientRect();
+      const frame = target.ownerDocument.defaultView && target.ownerDocument.defaultView.frameElement;
+      if (!frame) return null;
+      const f = frame.getBoundingClientRect();
       if (r.bottom < 0 || r.top > f.height || r.right < 0 || r.left > f.width) {
         const now = Date.now();
         if (scrolledFor !== key) { scrolledFor = key; scrolls = 0; scrolledAt = 0; }
-        if (scrolls < 4 && now - scrolledAt > 700) { scrolls++; scrolledAt = now; target.scrollIntoView({ block: "center" }); }
+        if (target.scrollIntoView && scrolls < 4 && now - scrolledAt > 700) { scrolls++; scrolledAt = now; target.scrollIntoView({ block: "center" }); }
         return null;
       }
       // Clip to the frame: a history row is wider than the frame and runs off its edge.

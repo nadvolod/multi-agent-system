@@ -20,6 +20,7 @@ install -m 0755 "$SRC"/sandbox/bin/* /usr/local/bin/
 mkdir -p /usr/local/share/hitl
 cp "$SRC/sandbox/Caddyfile" /usr/local/share/hitl/Caddyfile
 cp "$SRC/sandbox/code-server/settings.json" /usr/local/share/hitl/code-server-settings.json
+rm -rf /usr/local/share/hitl/hitl-coach && cp -r "$SRC/sandbox/code-server/hitl-coach" /usr/local/share/hitl/hitl-coach
 
 install-lab-tools || { echo "==> Could not install VS Code and Caddy" >&2; exit 1; }
 
