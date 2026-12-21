@@ -7,6 +7,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="static/game.css">
+<script>
+  // The framed Temporal UI (same origin) opens with its left nav collapsed, so the
+  // Workflow fills the panel. It keeps the setting in localStorage as "navOpen"; set it
+  // before the frame loads, and only if the learner hasn't chosen.
+  try { if (localStorage.getItem("navOpen") === null) localStorage.setItem("navOpen", "false"); } catch {}
+</script>
 </head>
 <body>
 <!-- One screen inside Instruqt 2.0: the Mission's instructions and its Check live in

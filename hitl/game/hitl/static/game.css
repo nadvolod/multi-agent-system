@@ -43,9 +43,10 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 /* Layout: left half (chat | Production + Approvals), right half (VS Code / Temporal UI). */
 #split {
   height: 100%; box-sizing: border-box; padding: 6px 8px; display: grid; gap: 6px;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.13fr);
+  /* The right half gets the width Production + Approvals gave up (a quarter of theirs). */
+  grid-template-columns: minmax(0, 40.7fr) minmax(0, 59.3fr);
 }
-#app { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr); gap: 6px; min-height: 0; min-width: 0; }
+#app { display: grid; grid-template-columns: minmax(0, 28.3fr) minmax(0, 12.4fr); gap: 6px; min-height: 0; min-width: 0; }
 .side { display: flex; flex-direction: column; min-height: 0; min-width: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 
 .zone { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 7px; padding: 8px; }

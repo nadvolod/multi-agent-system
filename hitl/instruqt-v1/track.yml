@@ -46,9 +46,9 @@ lab_config:
   - Almost ready...
   theme:
     name: modern-dark
-  override_challenge_layout: false
+  override_challenge_layout: true
   hideStopButton: false
-  default_layout: AssignmentLeft
-  default_layout_sidebar_size: 27
+  default_layout: AssignmentBottom
+  default_layout_sidebar_size: 12
 checksum: "4075707069505958449"
 enhanced_loading: false
