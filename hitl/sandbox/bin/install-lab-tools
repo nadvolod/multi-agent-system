@@ -13,8 +13,9 @@ if ! command -v code-server >/dev/null 2>&1; then
         | sh -s -- --method=standalone --prefix=/usr/local ${CODE_SERVER_VERSION:+--version "$CODE_SERVER_VERSION"}
 fi
 # Open VSX has these; Microsoft's Pylance is not allowed outside VS Code, so basedpyright
-# gives completions and type errors, and Ruff formats on save.
-for ext in detachhead.basedpyright charliermarsh.ruff; do
+# gives completions and type errors, and Ruff formats on save. Python Environments finds the
+# Exercise's venv; without it Ruff shows a pop-up asking for a Python extension.
+for ext in detachhead.basedpyright charliermarsh.ruff ms-python.vscode-python-envs; do
     code-server --list-extensions 2>/dev/null | grep -qi "^${ext}$" || code-server --install-extension "$ext" >/dev/null 2>&1 || echo "==> WARNING: could not install $ext" >&2
 done
 mkdir -p /root/.local/share/code-server/User

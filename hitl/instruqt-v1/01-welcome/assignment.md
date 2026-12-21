@@ -24,8 +24,7 @@ tabs:
 difficulty: intermediate
 timelimit: 600
 lab_config:
-  default_layout: AssignmentLeft
-  default_layout_sidebar_size: 27
+  custom_layout: '{"root":{"children":[{"leaf":{"tabs":["xv2bknyhv1qa","assignment","feedback"],"activeTabId":"xv2bknyhv1qa","size":100}}],"orientation":"Horizontal"}}'
 enhanced_loading: null
 ---
 

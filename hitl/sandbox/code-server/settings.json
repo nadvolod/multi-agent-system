@@ -22,5 +22,7 @@
     "editor.formatOnSave": true
   },
   "basedpyright.analysis.typeCheckingMode": "basic",
-  "terminal.integrated.cwd": "/root/workshop/human-in-the-loop/exercise"
+  "terminal.integrated.cwd": "/root/workshop/human-in-the-loop/exercise",
+  "chat.disableAIFeatures": true,
+  "python.defaultInterpreterPath": "/root/workshop/human-in-the-loop/exercise/.venv/bin/python"
 }

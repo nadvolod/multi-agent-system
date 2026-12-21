@@ -1,8 +1,8 @@
 # Classic Instruqt Track: `temporal-human-in-the-loop-python`
 
 The same lab as `../instruqt/` (Instruqt 2.0), rebuilt for classic Instruqt so it can be
-pushed with the classic `instruqt` CLI. One Challenge per Mission, instructions on the
-left, Mission Control (the game, with VS Code and the Temporal UI inside it) on the right.
+pushed with the classic `instruqt` CLI. One Challenge per Mission, and Mission Control
+(the game, with VS Code and the Temporal UI inside it) fills the screen.
 
 | Challenge | Setup | Check (first failure wins) | Solve (Skip) |
 | --- | --- | --- | --- |
@@ -22,7 +22,8 @@ reaches new sandboxes of both versions without a Track push.
 
 ## Differences from the 2.0 lab
 
-- Instructions sit in a left panel, not a row under the game.
+- No instructions panel: Mission Control fills the screen, and the instructions are a
+  tab behind it. The game itself says what to do next.
 - No chapters; the Challenges run in one list.
 - One Check result per page instead of three ticked conditions.
 
