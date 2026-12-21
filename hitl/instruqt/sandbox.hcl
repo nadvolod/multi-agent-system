@@ -19,7 +19,7 @@ resource "container" "workshop" {
 
   resources {
     cpu    = 2000
-    memory = 8192
+    memory = 6144
   }
 
   port {
