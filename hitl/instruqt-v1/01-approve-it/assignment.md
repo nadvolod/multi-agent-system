@@ -1,9 +1,9 @@
 ---
-slug: welcome
-id: x02nznybqxni
+slug: approve-it
+id: tyrvnea16mvy
 type: challenge
-title: Welcome to Mission Control
-teaser: Meet the ops agent, the screen you'll work in, and how each Mission is checked.
+title: Mission 1 · Approve it
+teaser: Make the agent wait for your approval, even while its Worker is down.
 notes:
 - type: text
   contents: |-
@@ -14,16 +14,22 @@ notes:
     agent never forgets what it asked or what you answered.
 
     **Author:** [Nikolay Advolodkin](https://www.linkedin.com/in/nikolayadvolodkin/), Staff Developer Advocate
+- type: text
+  contents: |-
+    # What happens when the agent's Worker dies mid-approval?
+
+    The agent asked to restart payments-api and is waiting for your yes. Its
+    Worker crashes. Does the request survive?
 tabs:
-- id: xv2bknyhv1qa
+- id: s8fg69uoybkp
   title: Mission Control
   type: service
   hostname: workshop
   path: /
   port: 8080
 difficulty: intermediate
-timelimit: 600
+timelimit: 1200
 enhanced_loading: null
 ---
 
-Mission Control is the whole lab: chat with the ops agent, approve its changes, code in **VS Code**, and watch the **Temporal UI**. Follow the glowing ring. Click **Check** to start Mission 1.
+**Mission 1 · Approve it.** Follow the glowing ring in Mission Control. Click **Check** when the Mission shows ✓, or **Skip** to have HQ deploy the fix.

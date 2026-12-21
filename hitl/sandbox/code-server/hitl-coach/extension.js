@@ -1,7 +1,7 @@
 // Human in the Loop coach: shows the learner exactly where this Mission's code goes.
 //
 // Polls the game's /api/state. While the Mission's TODO is not yet deployed, it opens the
-// Mission's file once (on entering the Mission), scrolls the `# TODO N start` ... `# TODO N
+// Mission's file once (on entering the Mission), closes the file list, scrolls the `# TODO N start` ... `# TODO N
 // end` block into the middle of the editor, tints it amber with a bar down its left edge,
 // and labels its first line. The game's coach ring stays on Deploy, which never moves.
 "use strict";
@@ -67,6 +67,9 @@ function paint() {
 async function openTodo() {
   const doc = await vscode.workspace.openTextDocument(path.join(EXERCISE, current.file));
   const ed = await vscode.window.showTextDocument(doc, { preview: false });
+  // The file is open at the TODO, so the file list isn't needed: give the code the width.
+  // The learner can bring it back from the Explorer icon.
+  await vscode.commands.executeCommand("workbench.action.closeSidebar");
   const r = todoRange(doc, current.todo);
   if (r) {
     // Cursor on the first line inside the block, the block centred.

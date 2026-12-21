@@ -6,9 +6,8 @@ pushed with the classic `instruqt` CLI. One Challenge per Mission, and Mission C
 
 | Challenge | Setup | Check (first failure wins) | Solve (Skip) |
 | --- | --- | --- | --- |
-| 01 Welcome | none | Mission Control and VS Code answer on 8080 | nothing |
-| 02 Mission 1 · Approve it | `hitl-mission load 1` | TODO 1 tests, Worker restarted mid-wait, Mission complete | `hitl-mission solve 1` |
-| 03 Mission 2 · Nobody answered | `hitl-mission load 2` | TODO 2 tests, escalated to the manager, Mission complete | `hitl-mission solve 2` |
+| 01 Mission 1 · Approve it | `hitl-mission load 1` | TODO 1 tests, Worker restarted mid-wait, Mission complete | `hitl-mission solve 1` |
+| 02 Mission 2 · Nobody answered | `hitl-mission load 2` | TODO 2 tests, escalated to the manager, Mission complete | `hitl-mission solve 2` |
 
 `hitl-mission` (`../sandbox/bin/`) does what the 2.0 lab's `scripts/mission/*.sh` do. A
 classic Check is one pass or fail with one message, so it runs the 2.0 task's three
