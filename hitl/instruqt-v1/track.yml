@@ -1,8 +1,8 @@
 slug: temporal-human-in-the-loop-python
 id: tjroalfpodsj
 title: Human in the Loop AI Agents (Python)
-teaser: An AI ops agent wants to fix production. Make it ask you first, then escalate
-  when nobody answers.
+teaser: An AI ops agent wants to fix production. Make it ask you first, escalate,
+  recover from failures, and keep secrets out of history.
 description: |-
   One game screen. An AI ops agent, built with the OpenAI Agents SDK on
   Temporal, works production incidents. Every risky change needs your yes.
@@ -10,6 +10,10 @@ description: |-
 
   1. Approve it: a tool waits for an approval Update, even while the agent is stopped.
   2. Nobody answered: an approval times out and escalates.
+  3. Two keys: a high-risk change needs two approvals, in order.
+  4. Target down: a failed action asks the human retry, skip or abort.
+  5. Long incident: a long chat continues as new without losing its messages.
+  6. Seal the chat: a Payload Codec encrypts history, and a Codec Server decodes it for your team.
 
   Everything is real: a Temporal dev server, the Temporal UI, an LLM, VS Code,
   and your own Python Worker. Every Deploy runs your code against tests first.
@@ -30,7 +34,7 @@ developers:
 maintenance: true
 skipping_enabled: true
 idle_timeout: 3600
-timelimit: 3600
+timelimit: 5400
 lab_config:
   extend_ttl: 900
   sidebar_enabled: true

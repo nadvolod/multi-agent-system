@@ -1,0 +1,6 @@
+#!/bin/bash
+# ABOUTME: Mission 6 passes its tests, the game saw the step happen, and the Mission is
+# complete. Reports the first one missing.
+exec hitl-mission check 6 codec \
+    "Deploy your Codec, send the new message, then point the Temporal UI at the Codec Server." \
+    "Approve the resync, then follow the glowing ring to the end of Mission 6."

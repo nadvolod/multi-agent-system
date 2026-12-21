@@ -193,10 +193,10 @@ const MISSIONS = {
     lesson: "When the retries run out, catch the <code>ActivityError</code> and ask the human. Their answer comes back as an Update, and the Activity runs again.",
     chips: () => (S.deployed && has("broke") && !has("chat") ? ["Prices are stale. Flush the price cache."] : []),
     steps: () => [EDIT(), DEPLOY(),
-      { key: "break", el: () => $("cache-btn"), tip: "Take the cache offline.", done: () => has("broke") },
+      { key: "break", el: () => $("cache-btn"), tip: "Stop the price cache.", done: () => has("broke") },
       CHIP("chat"),
       { key: "approve", el: () => $("approve"), tip: "Approve the flush.", ready: P, done: () => has("decided") },
-      { key: "fix", el: () => $("cache-btn"), tip: "Bring the cache back.", ready: Q, done: () => S.cache_up && has("broke") },
+      { key: "fix", el: () => $("cache-btn"), tip: "Start the price cache again.", ready: Q, done: () => S.cache_up && has("broke") },
       { key: "retry", el: () => document.querySelector('[data-choice="retry"]'), tip: "Retry.", done: () => has("answered") },
       SEE(),
       OPEN("ui_fail", "Activity Task Failed", "Open the failure.", { opens: "Activity Task (Scheduled|Started|Failed)", contains: "apply_change" })],
@@ -278,15 +278,17 @@ function renderProd() {
   const svcs = { "ops-agent": S.worker ? ["ok", "running"] : ["down", "stopped"], ...S.services };
   const html0 = Object.entries(svcs).map(([n, [s, note]]) => {
     const flash = lastServices[n] && lastServices[n][0] !== s && s === "ok" ? "flash" : "";
+    // A service you can switch carries its button on its own row: no extra line on a short screen.
     const end = n === "ops-agent"
-      ? `<button id="svc-btn" type="button" class="btn" ${S.busy ? "disabled" : ""}>${S.worker ? ICON.stop + "Stop" : ICON.play + "Start"}</button>`
+      ? `<button id="svc-btn" type="button" class="btn" title="${S.worker ? "Stop" : "Start"} ops-agent" ${S.busy ? "disabled" : ""}>${S.worker ? ICON.stop + '<span class="t">Stop</span>' : ICON.play + '<span class="t">Start</span>'}</button>`
+      : n === "price-cache" && S.mission === 4
+      ? `<button id="cache-btn" type="button" class="btn" title="${S.cache_up ? "Stop" : "Start"} price-cache">${S.cache_up ? ICON.stop + '<span class="t">Stop</span>' : ICON.play + '<span class="t">Start</span>'}</button>`
       : `<span class="note" title="${esc(note)}">${esc(note)}</span>`;
     return `<div class="svc ${s === "ok" ? "" : s} ${flash}" title="${esc(n)}: ${esc(note)}"><span class="dot"></span><span class="n">${esc(n)}</span>${end}</div>`;
   }).join("");
   if ($("services").dataset.html !== html0) { $("services").innerHTML = html0; $("services").dataset.html = html0; }
   lastServices = svcs;
   const c = [];
-  if (S.mission === 4) c.push(`<div class="ctl"><span class="lbl">price-cache</span><button id="cache-btn" type="button" class="btn">${S.cache_up ? ICON.stop + "Take offline" : ICON.play + "Bring back"}</button></div>`);
   if (S.mission === 5) c.push(`<div class="ctl"><span class="lbl">incident</span><button id="flood" type="button" class="btn" ${has("chat") && !has("flooded") && !S.busy ? "" : "disabled"}>Simulate 3 hours</button></div>`);
   const html = c.join("");
   if ($("controls").dataset.html !== html) { $("controls").innerHTML = html; $("controls").dataset.html = html; }
@@ -351,8 +353,7 @@ function renderInbox() {
   const asleep = S.mission === 2 && p.approver === "on-call";
   const html = `<div class="card">
     <div class="act">${esc(p.summary)}</div>
-    <div class="meta"><span class="who">${esc(p.approver)}</span>${p.approver === "manager" ? "<span>escalated</span>" : ""}${left !== null ? `<span class="count" id="countdown">${countText(p)}</span>` : ""}</div>
-    ${levels}
+    <div class="meta">${levels || `<span class="who">${esc(p.approver)}</span>`}${p.approver === "manager" ? "<span>escalated</span>" : ""}${left !== null ? `<span class="count" id="countdown">${countText(p)}</span>` : ""}</div>
     ${asleep ? `<div class="asleep">On-call isn't answering…</div>` : `<div class="card-btns"><button class="btn" id="approve" type="button">${ICON.check}Approve</button><button class="btn" id="reject" type="button">${ICON.x}Reject</button></div>`}
   </div>`;
   if ($("inbox").dataset.html !== html) { $("inbox").innerHTML = html; $("inbox").dataset.html = html; }

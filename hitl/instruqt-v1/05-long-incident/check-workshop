@@ -1,0 +1,6 @@
+#!/bin/bash
+# ABOUTME: Mission 5 passes its tests, the game saw the step happen, and the Mission is
+# complete. Reports the first one missing.
+exec hitl-mission check 5 continued \
+    "Open the incident log, then press Simulate 3 hours so the agent continues as new." \
+    "Ask the agent what you've done so far, then follow the glowing ring to the end of Mission 5."

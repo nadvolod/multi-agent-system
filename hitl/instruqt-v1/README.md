@@ -8,6 +8,10 @@ pushed with the classic `instruqt` CLI. One Challenge per Mission, and Mission C
 | --- | --- | --- | --- |
 | 01 Mission 1 · Approve it | `hitl-mission load 1` | TODO 1 tests, Worker restarted mid-wait, Mission complete | `hitl-mission solve 1` |
 | 02 Mission 2 · Nobody answered | `hitl-mission load 2` | TODO 2 tests, escalated to the manager, Mission complete | `hitl-mission solve 2` |
+| 03 Mission 3 · Two keys | `hitl-mission load 3` | TODO 3 tests, both approvals given, Mission complete | `hitl-mission solve 3` |
+| 04 Mission 4 · Target down | `hitl-mission load 4` | TODO 4 tests, the human answered the failure, Mission complete | `hitl-mission solve 4` |
+| 05 Mission 5 · Long incident | `hitl-mission load 5` | TODO 5 tests, the Workflow continued as new, Mission complete | `hitl-mission solve 5` |
+| 06 Mission 6 · Seal the chat | `hitl-mission load 6` | TODO 6 tests, the Temporal UI decoded a sealed message, Mission complete | `hitl-mission solve 6` |
 
 `hitl-mission` (`../sandbox/bin/`) does what the 2.0 lab's `scripts/mission/*.sh` do. A
 classic Check is one pass or fail with one message, so it runs the 2.0 task's three

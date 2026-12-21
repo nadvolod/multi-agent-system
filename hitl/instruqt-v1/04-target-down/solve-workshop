@@ -1,0 +1,3 @@
+#!/bin/bash
+# ABOUTME: Skip: HQ patches and deploys TODO 4, and the game counts Mission 4 done.
+exec hitl-mission solve 4

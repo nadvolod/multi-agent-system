@@ -64,7 +64,7 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-width: 0; min-height: 0; }
 
 /* Production: one service per row; the agent's own row carries its Stop / Start. */
-#svc-btn { margin-left: auto; padding: 2px 9px; font-size: 11.5px; }
+#svc-btn, #cache-btn { margin-left: auto; padding: 2px 9px; font-size: 11.5px; }
 .services { display: flex; flex-direction: column; gap: 5px; }
 .svc { display: flex; align-items: center; gap: 8px; border: 1px solid color-mix(in srgb, var(--sys) 22%, var(--line)); border-radius: 6px; padding: 4px 8px; background: var(--panel); min-width: 0; }
 .svc .n { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
@@ -167,11 +167,15 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
    button stays on its row (it fits at the column's 172 px minimum), which keeps the column
    short enough for a 1366x768 screen. */
 @container (max-width: 260px) {
-  .svc:has(#svc-btn) { gap: 5px; padding-right: 4px; }
-  .svc:has(#svc-btn) .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  #svc-btn { flex: none; padding: 2px 7px; }
+  .svc:has(.btn) { gap: 5px; padding-right: 4px; }
+  .svc:has(.btn) .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* Icon only, so the service's name stays whole; the title says Stop or Start. */
+  .svc .btn { flex: none; padding: 3px 6px; gap: 0; }
+  .svc .btn .t { display: none; }
   .card-btns { flex-direction: column; }
   .card .act { overflow-wrap: anywhere; }
+  .chain { flex-wrap: nowrap; gap: 2px; }
+  .chain span { padding: 1px 4px; font-size: 11px; }
   .ctl { flex-wrap: wrap; }
   .ctl .btn { flex: 1 0 100%; justify-content: center; }
 }

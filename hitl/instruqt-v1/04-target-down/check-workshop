@@ -1,0 +1,6 @@
+#!/bin/bash
+# ABOUTME: Mission 4 passes its tests, the game saw the step happen, and the Mission is
+# complete. Reports the first one missing.
+exec hitl-mission check 4 answered \
+    "Stop the price cache, approve the flush, start the cache again, then answer Retry." \
+    "Answer Retry, then follow the glowing ring to the end of Mission 4."

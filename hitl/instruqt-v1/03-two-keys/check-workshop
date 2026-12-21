@@ -1,0 +1,6 @@
+#!/bin/bash
+# ABOUTME: Mission 3 passes its tests, the game saw the step happen, and the Mission is
+# complete. Reports the first one missing.
+exec hitl-mission check 3 decided \
+    "Send the rollback request, then approve as on-call and as the DB owner." \
+    "Approve as the DB owner, then follow the glowing ring to the end of Mission 3."
