@@ -163,11 +163,13 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 }
 
 /* Production + Approvals in a narrow column (small laptops): stack instead of clipping.
-   The service's Stop/Start button gets its own line, approval buttons go one per row, and
-   long approval titles wrap. */
+   Approval buttons go one per row and long approval titles wrap. The service's Stop/Start
+   button stays on its row (it fits at the column's 172 px minimum), which keeps the column
+   short enough for a 1366x768 screen. */
 @container (max-width: 260px) {
-  .svc:has(#svc-btn) { flex-wrap: wrap; }
-  .svc #svc-btn { flex: 1 0 100%; justify-content: center; margin-left: 0; }
+  .svc:has(#svc-btn) { gap: 5px; padding-right: 4px; }
+  .svc:has(#svc-btn) .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #svc-btn { flex: none; padding: 2px 7px; }
   .card-btns { flex-direction: column; }
   .card .act { overflow-wrap: anywhere; }
   .ctl { flex-wrap: wrap; }
