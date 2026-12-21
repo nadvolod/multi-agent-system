@@ -2,8 +2,8 @@
 //
 // Polls the game's /api/state. While the Mission's TODO is not yet deployed, it opens the
 // Mission's file once (on entering the Mission), scrolls the `# TODO N start` ... `# TODO N
-// end` block into the middle of the editor, and tints those lines amber. The game's coach
-// ring finds the same lines in VS Code's page and draws its ring around just them.
+// end` block into the middle of the editor, tints it amber with a bar down its left edge,
+// and labels its first line. The game's coach ring stays on Deploy, which never moves.
 "use strict";
 
 const vscode = require("vscode");
@@ -15,6 +15,7 @@ const EXERCISE = process.env.HITL_EXERCISE || "/root/workshop/human-in-the-loop/
 const POLL_MS = 1500;
 
 let deco;
+let label;
 let current = null;    // { mission, file, todo } while the TODO waits for the learner
 let openedFor = null;  // the Mission whose file was last opened for the learner
 
@@ -54,6 +55,12 @@ function paint() {
   for (const ed of vscode.window.visibleTextEditors) {
     const r = isTarget(ed.document) ? todoRange(ed.document, current.todo) : null;
     ed.setDecorations(deco, r ? [r] : []);
+    // The label sits at the end of the `# TODO N start` line.
+    const end = r ? ed.document.lineAt(r.start.line).range.end : null;
+    ed.setDecorations(label, end ? [{
+      range: new vscode.Range(end, end),
+      renderOptions: { after: { contentText: `  \u2190 ${current.todo}: your code goes here. Save, then Deploy.` } },
+    }] : []);
   }
 }
 
@@ -82,15 +89,24 @@ async function tick() {
 }
 
 function activate(context) {
+  // Drawn by VS Code itself, so it scrolls and edits with the code: an amber tint and a
+  // solid amber bar down the block's left edge, plus a label on its first line.
   deco = vscode.window.createTextEditorDecorationType({
     isWholeLine: true,
-    backgroundColor: "rgba(240, 176, 58, 0.12)",
+    backgroundColor: "rgba(240, 176, 58, 0.14)",
+    borderColor: "#f0b03a",
+    borderStyle: "solid",
+    borderWidth: "0 0 0 3px",
     overviewRulerColor: "#f0b03a",
     overviewRulerLane: vscode.OverviewRulerLane.Full,
+  });
+  label = vscode.window.createTextEditorDecorationType({
+    after: { color: "#f0b03a", fontWeight: "600" },
   });
   const timer = setInterval(tick, POLL_MS);
   context.subscriptions.push(
     deco,
+    label,
     { dispose: () => clearInterval(timer) },
     vscode.window.onDidChangeVisibleTextEditors(paint),
     vscode.workspace.onDidChangeTextDocument((e) => { if (isTarget(e.document)) paint(); }),

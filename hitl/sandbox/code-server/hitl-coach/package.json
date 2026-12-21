@@ -2,7 +2,7 @@
   "name": "hitl-coach",
   "displayName": "Human in the Loop coach",
   "description": "Opens the current Mission's TODO and highlights its lines.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "temporal-edu",
   "license": "MIT",
   "engines": { "vscode": "^1.80.0" },
