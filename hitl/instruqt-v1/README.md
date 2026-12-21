@@ -22,7 +22,7 @@ reaches new sandboxes of both versions without a Track push.
 
 ## Differences from the 2.0 lab
 
-- Instructions are one line in a short strip under the game (`AssignmentBottom`, 12%),
+- Instructions are one line in a short strip under the game (`AssignmentBottom`, 20%),
   there only for Check and Skip. The game itself says what to do next.
 - No chapters; the Challenges run in one list.
 - One Check result per page instead of three ticked conditions.
