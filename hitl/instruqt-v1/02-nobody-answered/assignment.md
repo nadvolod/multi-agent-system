@@ -23,4 +23,4 @@ timelimit: 1200
 enhanced_loading: null
 ---
 
-**Mission 2 · Nobody answered.** Follow the glowing ring in Mission Control. Click **Check** when the Mission shows ✓, or **Skip** to have HQ deploy the fix.
+**Mission 2 · Nobody answered.** Follow the glowing ring in Mission Control. Write your code in **VS Code**, **save it (Ctrl+S, or ⌘S on a Mac)**, then press **Deploy**. Click **Check** when the Mission shows ✓, or **Skip** to have HQ deploy the fix.

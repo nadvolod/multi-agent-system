@@ -110,7 +110,7 @@ function failTip() {
 const EDIT = () => ({ key: "edit", tab: "code", el: () => $("deploy"),
   tip: S.syntax ? `Python can't read line ${S.syntax.line} of ${S.file}: ${S.syntax.message.replace(/^\w+Error: /, "")}.`
     : S.deploy_message ? failTip()
-    : `Fill the amber ${S.todo} block in ${S.file}. ${S.ask || ""} Save, then Deploy.`,
+    : `Fill the amber ${S.todo} block in ${S.file}. ${S.ask || ""} Save it: Ctrl+S, or \u2318S on a Mac. Then Deploy.`,
   done: () => S.deployed || S.ready });
 const DEPLOY = () => ({ key: "deploy", tab: "code", el: () => $("deploy"), tip: "Saved. Deploy.", done: () => S.deployed });
 const CHIP = (flag) => ({ key: "chip-" + flag, el: () => document.querySelector(".chip"), tip: "Send this.", done: () => has(flag) });

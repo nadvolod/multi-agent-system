@@ -59,7 +59,7 @@ function paint() {
     const end = r ? ed.document.lineAt(r.start.line).range.end : null;
     ed.setDecorations(label, end ? [{
       range: new vscode.Range(end, end),
-      renderOptions: { after: { contentText: `  \u2190 ${current.todo}: your code goes here. Save, then Deploy.` } },
+      renderOptions: { after: { contentText: `  \u2190 ${current.todo}: your code goes here. Save (Ctrl+S / \u2318S), then Deploy.` } },
     }] : []);
   }
 }
