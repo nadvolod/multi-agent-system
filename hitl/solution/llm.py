@@ -36,7 +36,10 @@ TOOLS = [
 
 # max_retries=0: this client would quietly retry twice by itself. Here every failure reaches
 # your code, so you can see what the provider really does.
-client = AsyncOpenAI(base_url=LLM_URL, api_key=os.environ.get("LLM_API_KEY", "lab"), max_retries=0, timeout=1.5)
+# timeout: the Lab's provider answers at once, so one second without an answer is a failure.
+# A real model needs far longer: set LLM_TIMEOUT for one.
+client = AsyncOpenAI(base_url=LLM_URL, api_key=os.environ.get("LLM_API_KEY", "lab"), max_retries=0,
+                     timeout=float(os.environ.get("LLM_TIMEOUT", "1")))
 
 
 async def call_model(messages: list[dict]) -> dict:

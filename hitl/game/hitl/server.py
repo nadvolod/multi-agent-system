@@ -1130,7 +1130,7 @@ async def llm(request: Request):
     if outcome == "timeout":
         if engine.mission.kind == "plain":
             lab.plain.say("LLM provider: no answer (timed out).")
-        await asyncio.sleep(1.8)  # longer than the agent waits (llm.py: timeout=1.5)
+        await asyncio.sleep(1.3)  # longer than the agent waits (llm.py: timeout of 1 second)
     message = Provider.answer(body.get("messages") or [])
     return {"id": f"chatcmpl-{lab.provider.calls}", "object": "chat.completion", "created": int(time.time()),
             "model": body.get("model", "ops-model"),
