@@ -2,8 +2,9 @@
 // one container per learner, Mission Control on port 8080.
 {
 	"name": "Human in the Loop: Mission Control",
-	// The digest hitl/instruqt/sandbox.hcl and hitl/instruqt-v1/config.yml pin. Keep the three in step.
-	"image": "ghcr.io/nadvolod/hitl-python-sandbox@sha256:329c3613b475fdef937e57021af18cf479bf348e1589178845884b3f866e3c87",
+	// Tag 2026-12-25, pinned by digest: VS Code, Caddy and the coach extension are baked in,
+	// so a start downloads nothing. The Instruqt configs still pin the older image.
+	"image": "ghcr.io/nadvolod/hitl-python-sandbox@sha256:aacb1a84d732905e16a5444a095699698a9ebe44bbab02c5a3e8c4360725fd66",
 	// The image keeps the Workshop under /root and its scripts expect root.
 	"remoteUser": "root",
 	// Instruqt gave the container 2 CPUs and 6 to 8 GB.
