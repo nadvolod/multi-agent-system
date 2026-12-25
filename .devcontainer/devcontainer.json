@@ -1,0 +1,30 @@
+// Human in the Loop lab in GitHub Codespaces: the same Sandbox Image Instruqt runs,
+// one container per learner, Mission Control on port 8080.
+{
+	"name": "Human in the Loop: Mission Control",
+	// The digest hitl/instruqt/sandbox.hcl and hitl/instruqt-v1/config.yml pin. Keep the three in step.
+	"image": "ghcr.io/nadvolod/hitl-python-sandbox@sha256:329c3613b475fdef937e57021af18cf479bf348e1589178845884b3f866e3c87",
+	// The image keeps the Workshop under /root and its scripts expect root.
+	"remoteUser": "root",
+	// Instruqt gave the container 2 CPUs and 6 to 8 GB.
+	"hostRequirements": {
+		"cpus": 4,
+		"memory": "8gb"
+	},
+	// Runs on every start, also after a stopped codespace resumes: nothing in the image starts by itself.
+	"postStartCommand": "bash .devcontainer/start-lab.sh",
+	// 8080 is Caddy: the game on /, VS Code on /code, the Temporal UI on /ui. Forwarded ports
+	// are private to the learner's GitHub account by default, which matters because VS Code
+	// there runs with no password.
+	"forwardPorts": [8080],
+	"portsAttributes": {
+		"8080": {
+			"label": "Mission Control",
+			"onAutoForward": "openBrowser"
+		}
+	},
+	// The game, VS Code, Temporal and its UI also listen inside the container; the learner needs only 8080.
+	"otherPortsAttributes": {
+		"onAutoForward": "ignore"
+	}
+}

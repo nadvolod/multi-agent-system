@@ -1,0 +1,43 @@
+#!/bin/bash
+# ABOUTME: Lab start for Codespaces and any dev container. Does what Instruqt's
+# hitl/instruqt/scripts/setup-lab.sh does, without Instruqt: puts this checkout's game,
+# scripts and VS Code settings on the Sandbox Image, picks the model, then starts the
+# Temporal dev server, VS Code, the game and Caddy on 8080.
+set -uo pipefail
+SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/hitl"
+
+# --- this checkout's game and scripts (setup-lab.sh downloads them from GitHub instead) ---
+# The game's Python package and tests; its venv and lockfile in the image stay as they are.
+cp -r "$SRC/game/hitl/." /opt/hitl/hitl/
+cp -r "$SRC/game/tests/." /opt/hitl/tests/
+cp "$SRC/game/solve.py" "$SRC/game/scenarios.py" "$SRC/game/playthrough.py" /opt/hitl/ 2>/dev/null || true
+install -m 0755 "$SRC"/sandbox/bin/* /usr/local/bin/
+mkdir -p /usr/local/share/hitl
+cp "$SRC/sandbox/Caddyfile" /usr/local/share/hitl/Caddyfile
+cp "$SRC/sandbox/code-server/settings.json" /usr/local/share/hitl/code-server-settings.json
+rm -rf /usr/local/share/hitl/hitl-coach && cp -r "$SRC/sandbox/code-server/hitl-coach" /usr/local/share/hitl/hitl-coach
+
+install-lab-tools || { echo "==> Could not install VS Code and Caddy" >&2; exit 1; }
+
+# --- the model ---------------------------------------------------------------------------
+# No key broker here. A learner who sets OPENAI_API_KEY (a Codespaces secret, for one) gets
+# a real model; everyone else gets the scripted model, which needs no key.
+if [ -n "${OPENAI_API_KEY:-}" ]; then
+    {
+        echo "OPENAI_API_KEY=${OPENAI_API_KEY}"
+        [ -n "${OPENAI_BASE_URL:-}" ] && echo "OPENAI_BASE_URL=${OPENAI_BASE_URL}"
+        echo "AGENT_MODEL=${AGENT_MODEL:-gpt-4o}"
+    } > /root/.litellm-env
+    chmod 600 /root/.litellm-env
+    echo "==> OPENAI_API_KEY is set; the game runs ${AGENT_MODEL:-gpt-4o}."
+else
+    echo "AGENT_MODEL=scripted" > /root/.litellm-env
+    echo "==> No LLM key; the game runs the scripted model."
+fi
+
+# --- start everything --------------------------------------------------------------------
+start-dev-server || true
+start-code || true
+start-hitl || exit 1
+start-proxy || exit 1
+echo "==> Mission Control is up on port 8080."
