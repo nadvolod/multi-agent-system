@@ -36,12 +36,13 @@ RUN curl -fsSL \
 COPY sandbox/bin/ /usr/local/bin/
 RUN chmod +x /usr/local/bin/workshop-check /usr/local/bin/workshop-solve /usr/local/bin/start-dev-server \
       /usr/local/bin/stop-app /usr/local/bin/start-hitl /usr/local/bin/start-code /usr/local/bin/start-proxy \
-      /usr/local/bin/install-lab-tools
+      /usr/local/bin/install-lab-tools /usr/local/bin/install-hitl-coach /usr/local/bin/hitl-mission
 
 # --- VS Code in the browser and Caddy (Instruqt 2.0 one-screen layout) ---------
 # code-server edits the Exercise; Caddy serves it under /code next to the game on 8080.
 COPY sandbox/Caddyfile /usr/local/share/hitl/Caddyfile
 COPY sandbox/code-server/settings.json /usr/local/share/hitl/code-server-settings.json
+COPY sandbox/code-server/hitl-coach/ /usr/local/share/hitl/hitl-coach/
 RUN install-lab-tools
 
 # --- The Workshop source and the game -----------------------------------------
