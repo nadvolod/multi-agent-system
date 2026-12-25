@@ -14,8 +14,10 @@
 	},
 	// Runs on every start, also after a stopped codespace resumes: nothing in the image starts by itself.
 	"postStartCommand": "bash .devcontainer/start-lab.sh",
-	// When the editor attaches: print Mission Control's address and open it in a browser tab.
-	"postAttachCommand": "bash .devcontainer/open-lab.sh",
+	// The Lab starts before the learner's editor attaches, so the editor never sees port 8080
+	// appear and its auto-open does not fire. The README, which the editor shows first, has
+	// the link to Mission Control instead. (A postAttachCommand that opens it makes VS Code
+	// ask the learner to trust the folder first.)
 	// 8080 is Caddy: the game on /, VS Code on /code, the Temporal UI on /ui. Forwarded ports
 	// are private to the learner's GitHub account by default, which matters because VS Code
 	// there runs with no password.

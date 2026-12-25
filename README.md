@@ -2,6 +2,9 @@
   <img src="assets/header.svg" alt="Engineering Production-Ready Multi-Agent LLM Systems" width="100%">
 </p>
 
+> [!TIP]
+> **In a codespace right now?** [**Open Mission Control →**](http://localhost:8080/) The Lab runs there, in a new browser tab.
+
 > [!NOTE]
 > **This workshop is in content development.** Labs, code and docs here change often until the live session.
 
@@ -27,11 +30,14 @@ orchestration, and a human who approves before an agent changes production.
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/nadvolod/multi-agent-system)
 
-The button starts the Lab in a codespace on your own GitHub account:
-nothing to install, and a free account's monthly allowance covers it. Choose **Create
-codespace**, wait a minute or two, and Mission Control opens in a new browser tab. If your
-browser blocks the tab, open the **Ports** panel in the codespace and click the address
-next to **Mission Control**.
+The button starts the Lab in a codespace on your own GitHub account: nothing to install,
+and a free account's monthly allowance covers it.
+
+1. Choose **Create codespace** and wait a minute or two. An editor opens, showing this page.
+2. Click **Open Mission Control** at the top of this page. The Lab opens in a new browser tab.
+
+If the link does not open, use the **Ports** panel at the bottom of the editor and click
+the address next to **Mission Control**.
 
 Delete the codespace when you finish, at [github.com/codespaces](https://github.com/codespaces),
 so it stops using your allowance.
