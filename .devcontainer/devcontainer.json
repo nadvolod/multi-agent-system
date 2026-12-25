@@ -6,6 +6,10 @@
 	"image": "ghcr.io/nadvolod/hitl-python-sandbox@sha256:329c3613b475fdef937e57021af18cf479bf348e1589178845884b3f866e3c87",
 	// The image keeps the Workshop under /root and its scripts expect root.
 	"remoteUser": "root",
+	// TEMPORARY, for the spike: lets `gh codespace ssh` in to read logs.
+	"features": {
+		"ghcr.io/devcontainers/features/sshd:1": {}
+	},
 	// Instruqt gave the container 2 CPUs and 6 to 8 GB.
 	"hostRequirements": {
 		"cpus": 4,
