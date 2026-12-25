@@ -41,6 +41,21 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 .btn svg { flex: none; }
 
 /* Layout: left half (chat | Production + Approvals), right half (VS Code / Temporal UI). */
+/* The Mission panel: top of the middle column, shown only when the game owns the Mission
+   order. The coach tip's gold, so "what am I doing" reads as one voice. */
+.zone.mission { flex: none; gap: 4px; background: var(--agent); color: #1a1305; }
+.mission .m-no { font-family: var(--mono); font-size: 11.5px; opacity: .75; }
+.mission .m-name { font-family: var(--display); font-weight: 700; font-size: 16px; line-height: 1.15; }
+.mission .m-goal { font-size: 12.5px; font-weight: 500; line-height: 1.35; }
+.mission .m-btns { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
+.mission .btn { padding: 3px 9px; font-size: 12px; flex: 1 1 auto; }
+.mission .btn.ghost { background: transparent; border-color: #1a1305; color: #1a1305; }
+.mission .btn.ghost:hover:not(:disabled) { background: rgb(26 19 5 / .14); border-color: #1a1305; }
+.mission #next { flex-basis: 100%; }
+.mission button:focus-visible { outline-color: #1a1305; }
+.sys.brief, .sys.hint { font-family: inherit; font-size: 13px; color: var(--fg); text-align: left; border-radius: 8px; padding: 8px 10px; line-height: 1.45; border: 1px solid var(--line); background: var(--panel); }
+.sys.hint { border-color: color-mix(in srgb, var(--agent) 45%, transparent); }
+.sys.hint code { font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
 #split {
   height: 100%; box-sizing: border-box; padding: 6px 8px; display: grid; gap: 6px;
   /* The right half gets the width Production + Approvals gave up (a quarter of theirs). */

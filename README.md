@@ -23,6 +23,19 @@
 Reliable multi-agent LLM systems in Python on Temporal: durable execution, agent
 orchestration, and a human who approves before an agent changes production.
 
+## Open the lab
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/nadvolod/multi-agent-system)
+
+The button starts the Human in the Loop lab in a codespace on your own GitHub account:
+nothing to install, and a free account's monthly allowance covers it. Choose **Create
+codespace**, wait a minute or two, and Mission Control opens in a new browser tab. If your
+browser blocks the tab, open the **Ports** panel in the codespace and click the address
+next to **Mission Control**.
+
+Delete the codespace when you finish, at [github.com/codespaces](https://github.com/codespaces),
+so it stops using your allowance.
+
 ## In this repo
 
 | Folder | What's in it |
