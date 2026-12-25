@@ -5,10 +5,13 @@
 // with a ring on its target and a one-line instruction. Steps read facts the
 // server keeps (S.flags, S.deployed, the agent's view), so a reload resumes.
 //
-// Instruqt owns the Mission order now: each Mission is its own Instruqt page, whose
-// setup script tells the game which Mission to load (POST /api/mission), and whose
-// Check and Solve for me replace the game's own Next and Skip. The learner writes code
-// in VS Code (code-server, framed under /code); Deploy tests what is saved on disk.
+// Who owns the Mission order depends on where the game runs (S.nav):
+//  - "game" (Codespaces, any dev container): the page's Mission bar. A Mission completes
+//    by itself when its last step is done; Next mission moves on, Hint and Solve for me help.
+//  - otherwise Instruqt: each Mission is its own Instruqt page, whose setup script loads
+//    the Mission (POST /api/mission) and whose Check and Solve for me move the learner on.
+// The learner writes code in VS Code (code-server, framed under /code); Deploy tests what
+// is saved on disk.
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -25,6 +28,8 @@ let copied = false;
 let navigatedFor = null;   // the UI step the Temporal UI was last pointed at
 let lastStepKey = null;    // the coach step the right-hand tab last followed
 const sent = new Set();    // flags already posted
+let hint = null;           // HQ's hint for this Mission, once asked for
+let solveArmed = 0;        // Solve for me asks for a second click within a few seconds
 
 async function api(path, body) {
   const res = await fetch(path, body === undefined ? {} : {
@@ -301,7 +306,8 @@ function renderChat() {
   const msgs = i ? i.messages : [];
   const log = $("log");
   const q = Q();
-  let html = `<div class="sys">${i ? "Incident " + esc(i.workflow_id) : "New incident"}</div>`;
+  let html = ownNav() ? `<div class="sys brief"><b>Mission ${S.mission}: ${esc(NAMES[S.mission])}.</b> ${esc(M().situation)}</div>` : "";
+  html += `<div class="sys">${i ? "Incident " + esc(i.workflow_id) : "New incident"}</div>`;
   if (!msgs.length) html += `<div class="msg-row from-agent"><div class="bubble">Ops agent here. Tell me what's wrong. I ask before I change production.</div></div>`;
   msgs.forEach((m, n) => {
     if (m.role === "user") { html += `<div class="msg-row from-user"><div class="bubble">${esc(m.content)}</div></div>`; return; }
@@ -320,10 +326,12 @@ function renderChat() {
   const won = S.done.includes(S.mission);
   if (won) {
     const how = (S.skipped || []).includes(S.mission) ? "solved for you. HQ deployed the fix." : "complete.";
-    html += `<div class="sys win"><b>Mission ${S.mission} ${how}</b> ${M().lesson} <b>Click Check below to go on.</b></div>`;
+    const then = !ownNav() ? "Click Check below to go on." : S.mission < LAST ? "Click Next mission, at the top." : "That was the last Mission. Well done.";
+    html += `<div class="sys win"><b>Mission ${S.mission} ${how}</b> ${M().lesson} <b>${then}</b></div>`;
   }
+  if (hint && !won) html += `<div class="sys hint"><b>Hint.</b> ${esc(hint.hint)}${hint.solution ? `<br><b>HQ's fix:</b> <code>${esc(hint.solution)}</code>` : ""}</div>`;
   if (S.agent_error) html += `<div class="sys err">The agent's Workflow Task keeps failing: ${esc(S.agent_error)}</div>`;
-  const count = msgs.length + (typing ? 1 : 0) + (q ? 100 : 0) + (won ? 1000 : 0);
+  const count = msgs.length + (typing ? 1 : 0) + (q ? 100 : 0) + (won ? 1000 : 0) + (hint ? 10000 : 0);
   if (log.dataset.html !== html) { log.innerHTML = html; log.dataset.html = html; }
   if (count !== lastCount) { log.scrollTop = log.scrollHeight; lastCount = count; }
   const chips = chipsNow();
@@ -375,8 +383,26 @@ function renderCode() {
   $("codec-copy").hidden = !(S.mission === 6 && S.deployed);
 }
 
+// The Mission bar, when the game owns the Mission order.
+const LAST = 6;
+const ownNav = () => !!S && S.nav === "game";
+function renderBar() {
+  $("mission-bar").hidden = !ownNav();
+  if (!ownNav()) return;
+  const won = S.done.includes(S.mission), busy = acting || S.busy;
+  $("m-no").textContent = `Mission ${S.mission} of ${LAST}`;
+  $("m-name").textContent = NAMES[S.mission];
+  $("m-goal").textContent = $("m-goal").title = M().goal;
+  $("hint").hidden = $("solve").hidden = won;
+  $("solve").disabled = busy;
+  $("solve").textContent = Date.now() < solveArmed ? "Click again to solve" : "Solve for me";
+  $("next").hidden = S.mission >= LAST;
+  $("next").disabled = !won || busy;
+  $("next").title = won ? "" : "Finish this Mission first, or use Solve for me.";
+}
+
 function render() {
-  renderProd(); renderChat(); renderInbox(); renderCode();
+  renderBar(); renderProd(); renderChat(); renderInbox(); renderCode();
 }
 
 // --- actions -----------------------------------------------------------------------------------
@@ -395,6 +421,19 @@ async function say(text) {
   if (!r.ok) toast(r.message);
   await refresh();
 }
+async function askHint() {
+  hint = await api("api/hq", {});
+  render();
+}
+// HQ writes this Mission's TODO from the Solution, deploys it, and counts the Mission done.
+async function solve() {
+  if (Date.now() > solveArmed) { solveArmed = Date.now() + 4000; return render(); }
+  solveArmed = 0;
+  await act(async () => { const r = await api("api/solve", {}); if (r && r.ok === false) toast(r.message); });
+}
+async function next() {
+  await act(async () => { const r = await api("api/next", {}); if (r && r.ok === false) toast(r.message); });
+}
 async function post(path, body) { const r = await api(path, body); if (r && r.ok === false) toast(r.message); await refresh(); }
 
 document.addEventListener("click", (e) => {
@@ -409,6 +448,9 @@ document.addEventListener("click", (e) => {
   if (t.id === "flood") return act(() => api("api/flood", {}));
   if (t.id === "copy-codec") return copyCodec();
   if (t.id === "deploy") return deploy();
+  if (t.id === "hint") return askHint();
+  if (t.id === "solve") return solve();
+  if (t.id === "next") return next();
   if (t.id === "tab-code") return showTab("code");
   if (t.id === "tab-ui") return showTab("ui");
 });
@@ -434,6 +476,7 @@ async function copyCodec() {
 function enterMission() {
   shownMission = S.mission;
   navigatedFor = null; lookedAt = 0; copied = false; sent.clear(); lastCount = -1; lastStepKey = null;
+  hint = null; solveArmed = 0;
   frame().src = "ui/namespaces/default/workflows";
   showTab("code");
 }

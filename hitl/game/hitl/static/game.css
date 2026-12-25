@@ -41,8 +41,20 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 .btn svg { flex: none; }
 
 /* Layout: left half (chat | Production + Approvals), right half (VS Code / Temporal UI). */
+body { display: flex; flex-direction: column; }
+/* The Mission bar: one slim row, shown only when the game owns the Mission order. */
+#mission-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 5px 10px; min-width: 0; background: #0d1014; border-bottom: 1px solid #1f262e; }
+#mission-bar .m-no { font-family: var(--mono); font-size: 12px; color: var(--dim); white-space: nowrap; }
+#mission-bar .m-name { font-family: var(--display); font-weight: 700; font-size: 15px; color: var(--agent); white-space: nowrap; }
+#mission-bar .m-goal { flex: 1; min-width: 0; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#mission-bar .btn { padding: 3px 10px; }
+.btn.ghost { background: transparent; border-color: var(--line); color: var(--fg); }
+.btn.ghost:hover:not(:disabled) { background: var(--panel-2); border-color: var(--dim); }
+.sys.brief, .sys.hint { font-family: inherit; font-size: 13px; color: var(--fg); text-align: left; border-radius: 8px; padding: 8px 10px; line-height: 1.45; border: 1px solid var(--line); background: var(--panel); }
+.sys.hint { border-color: color-mix(in srgb, var(--agent) 45%, transparent); }
+.sys.hint code { font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
 #split {
-  height: 100%; box-sizing: border-box; padding: 6px 8px; display: grid; gap: 6px;
+  flex: 1; min-height: 0; box-sizing: border-box; padding: 6px 8px; display: grid; gap: 6px;
   /* The right half gets the width Production + Approvals gave up (a quarter of theirs). */
   grid-template-columns: minmax(0, 40.7fr) minmax(0, 59.3fr);
 }

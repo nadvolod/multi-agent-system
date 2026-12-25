@@ -69,6 +69,9 @@ HOP_HEADERS = {"content-encoding", "content-length", "transfer-encoding", "conne
 ENV = {**os.environ, "UV_FROZEN": "1", "TEMPORAL_API_KEY": "", "PYTHONUNBUFFERED": "1",
        "PRODUCTION_URL": f"http://127.0.0.1:{PORT}/api/production", "TEMPORAL_ADDRESS": TEMPORAL}
 MODEL = os.environ.get("AGENT_MODEL", "scripted")
+# Who moves the learner between Missions: "game" shows the page's own Mission bar (Hint,
+# Solve for me, Next mission). Unset, Instruqt's pages and its Check do it.
+NAV = os.environ.get("HITL_NAV", "")
 # Deploy's tests run in a warm tester (tester.py) against their own dev server, so a
 # Mission's tests take about a second. Same continue-as-new threshold as the tests'.
 TEST_TEMPORAL_PORT = os.environ.get("HITL_TEST_TEMPORAL_PORT", "7299")
@@ -561,7 +564,10 @@ class Lab:
         mission = self.engine.advance()
         self.prod.reset(mission)
         self.last_view, self.runs = None, []
-        self.deploy_message = None
+        self.deploy_message, self.failed_block, self.shipped_block = None, None, None
+        if not self.worker_running:
+            with contextlib.suppress(Exception):
+                await self.start_worker()
         return {"ok": True, "mission": mission}
 
     async def goto(self, mission: int) -> dict:
@@ -667,7 +673,7 @@ async def state():
         await lab.temporal()
     return {**engine.view(), "stage": lab.stage, "busy": lab.lock.locked(), "worker": lab.worker_running,
             "incident": await lab.view(), "services": lab.prod.services, "cache_up": lab.prod.cache_up,
-            "deploy_message": lab.deploy_message, "model": MODEL,
+            "deploy_message": lab.deploy_message, "model": MODEL, "nav": NAV,
             # The sandbox's clock: countdowns use it, not the learner's possibly different one.
             "now": datetime.now(timezone.utc).isoformat(), "healed": lab.healed, "agent_error": lab.agent_error,
             **lab.code_state()}
