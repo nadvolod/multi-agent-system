@@ -27,7 +27,7 @@ orchestration, and a human who approves before an agent changes production.
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/nadvolod/multi-agent-system)
 
-The button starts the Human in the Loop lab in a codespace on your own GitHub account:
+The button starts the Lab in a codespace on your own GitHub account:
 nothing to install, and a free account's monthly allowance covers it. Choose **Create
 codespace**, wait a minute or two, and Mission Control opens in a new browser tab. If your
 browser blocks the tab, open the **Ports** panel in the codespace and click the address
@@ -36,8 +36,21 @@ next to **Mission Control**.
 Delete the codespace when you finish, at [github.com/codespaces](https://github.com/codespaces),
 so it stops using your allowance.
 
+## The Lab
+
+One Lab of eleven Missions, on one screen. You build an AI ops agent in plain Python,
+break it, patch it by hand, then run it on Temporal and put a human in its loop.
+
+| Missions | What you do |
+|---|---|
+| 1. Build | Write the step that makes a script an agent: ask the model, run the tool it picks, repeat. |
+| 2. Break | Stop the agent mid-incident and make its LLM provider fail. Watch what is lost. |
+| 3. Retry, 4. Resume | Fix it by hand: a retry with backoff, then a progress file. See the gaps that stay open. |
+| 5. Durable | Run the same loop as a Temporal Workflow. Repeat the failures: it finishes, and no change is made twice. |
+| 6 to 11. Human in the Loop | Approvals, timeouts, two approvers, failed actions, long incidents, encrypted chat. |
+
 ## In this repo
 
 | Folder | What's in it |
 |---|---|
-| [`hitl/`](hitl/) | Human in the Loop AI Agents: a six-Mission game lab where an AI ops agent asks you before it touches production |
+| [`hitl/`](hitl/) | The Lab: its Exercise and Solution, the Mission Control game, and the Sandbox Image |

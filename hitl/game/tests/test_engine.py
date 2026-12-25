@@ -2,7 +2,7 @@
 
 import pytest
 
-from hitl.engine import LAST, MISSIONS, PATCH_AFTER, Engine
+from hitl.engine import LAST, MISSIONS, PATCH_AFTER, Engine, lab
 
 
 @pytest.fixture
@@ -79,7 +79,7 @@ def test_complete_after_the_last_mission(engine):
     engine.record_deploy()
     engine.flag("codec")
     engine.complete()
-    assert engine.state.complete
+    assert engine.finished
     with pytest.raises(ValueError):
         engine.advance()
 
@@ -98,3 +98,39 @@ def test_goto_loads_a_mission_and_counts_earlier_ones_done(engine):
     assert not engine.deployed()
     with pytest.raises(ValueError):
         engine.goto(7)
+
+
+# --- the full Lab: five Missions on the plain agent, then Human in the Loop ---------------
+
+
+@pytest.fixture
+def full(tmp_path):
+    return Engine(tmp_path / "state.json", lab(True))
+
+
+def test_the_full_lab_puts_the_plain_agent_first(full):
+    assert [m.key for m in full.missions.values()] == [
+        "build", "break", "retry", "resume", "durable",
+        "approve", "timeout", "two-keys", "target-down", "long", "seal"]
+    assert full.last == 11 and full.number("seal") == 11
+    assert [m.kind for m in full.missions.values()][:5] == ["plain"] * 4 + ["durable"]
+
+
+def test_a_mission_with_nothing_to_write_needs_no_deploy(full):
+    full.state.mission = 2
+    assert full.deployed()
+    with pytest.raises(ValueError, match="stopped"):
+        full.complete()
+    for f in ("stopped", "forgot", "crashed"):
+        full.flag(f)
+    full.complete()
+    assert full.advance() == 3 and not full.deployed()
+
+
+def test_sealing_follows_the_mission_not_its_number(full):
+    full.state.mission = 6
+    full.record_deploy()
+    assert not full.sealed()
+    full.state.mission = 11
+    full.record_deploy()
+    assert full.sealed()

@@ -45,7 +45,8 @@ fi
 
 # 2. Tests for this Challenge and every earlier one.
 if [ "$ONLY" = "only" ]; then
-    EXPR="challenge$N"
+    # A number is a Challenge; anything else is the pytest marker itself (the Lab's own Missions).
+    case "$N" in *[!0-9]*) EXPR="$N" ;; *) EXPR="challenge$N" ;; esac
 else
     EXPR="$(seq 1 "$N" | sed 's/^/challenge/' | paste -sd' ' - | sed 's/ / or /g')"
 fi

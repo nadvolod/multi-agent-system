@@ -1,4 +1,4 @@
-"""Human in the Loop's game server: one page, real Temporal, the learner's real code.
+"""The Lab's game server: one page, real Temporal, the learner's real code.
 
     uv run python -m hitl.server        (from game/, serves on 0.0.0.0:8080)
 
@@ -17,6 +17,11 @@ The real Temporal Web UI (ui-server) is served from this origin under /ui, so
 the page can frame it and point coach marks inside it. /codec is a Codec Server
 the learner connects that UI to in Mission 6.
 
+In Codespaces the Lab opens with five Missions on a plain agent (engine.py). There the
+ops agent is agent.py as a bare process: it takes chat messages from /api/agent, asks a
+pretend LLM provider served here under /api/llm (which the learner can make fail), and
+changes the same Production. Stop kills that process, and its memory goes with it.
+
 On Instruqt 2.0 each Mission is its own page: the page's setup script loads the
 Mission (POST /api/mission), its Check reads /api/state, and its Solve for me
 calls POST /api/solve. Caddy serves this app and VS Code (code-server, /code) on
@@ -27,6 +32,7 @@ import asyncio
 import contextlib
 import dataclasses
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -40,7 +46,7 @@ import temporalio.converter
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from google.protobuf import json_format
 from pydantic import BaseModel
@@ -66,8 +72,12 @@ TEMPORAL = os.environ.get("HITL_TEMPORAL", "127.0.0.1:7233")
 UI_PORT, UI_ROOT = int(os.environ.get("HITL_UI_PORT", "8235")), Path(os.environ.get("HITL_UI_ROOT", "/opt/hitl-ui"))
 TASK_QUEUE = "ops-agent"
 HOP_HEADERS = {"content-encoding", "content-length", "transfer-encoding", "connection", "keep-alive"}
+# The plain agent's progress file (Resume). In the Exercise folder, so the learner can open it.
+PROGRESS = EXERCISE / "progress.json"
 ENV = {**os.environ, "UV_FROZEN": "1", "TEMPORAL_API_KEY": "", "PYTHONUNBUFFERED": "1",
-       "PRODUCTION_URL": f"http://127.0.0.1:{PORT}/api/production", "TEMPORAL_ADDRESS": TEMPORAL}
+       "PRODUCTION_URL": f"http://127.0.0.1:{PORT}/api/production", "TEMPORAL_ADDRESS": TEMPORAL,
+       "LLM_URL": f"http://127.0.0.1:{PORT}/api/llm/v1", "AGENT_GAME_URL": f"http://127.0.0.1:{PORT}/api/agent",
+       "AGENT_PROGRESS": str(PROGRESS)}
 MODEL = os.environ.get("AGENT_MODEL", "scripted")
 # Who moves the learner between Missions: "game" shows the page's own Mission bar (Hint,
 # Solve for me, Next mission). Unset, Instruqt's pages and its Check do it.
@@ -142,14 +152,24 @@ def healthy() -> dict:
             "orders-db": ["ok", "lag 0.2 s"], "price-cache": ["ok", "hit 97%"]}
 
 
+# A bad deploy: three services broken at once, so fixing them takes the agent several steps.
+BAD_DEPLOY = {"payments-api": ["down", "HTTP 500 · 38%"], "search": ["warn", "p99 2.4 s"],
+              "price-cache": ["warn", "stale · 6 h old"]}
 BROKEN = {
-    1: {"payments-api": ["down", "HTTP 500 · 38%"]},
-    2: {"search": ["warn", "p99 2.4 s"]},
-    3: {"orders-db": ["down", "bad rows 1,204"]},
-    4: {"price-cache": ["warn", "stale · 6 h old"]},
-    5: {"payments-api": ["warn", "checkout errors 4%"]},
-    6: {"orders-db": ["warn", "replica-2 lag 41 s"]},
+    "build": BAD_DEPLOY, "break": BAD_DEPLOY, "retry": BAD_DEPLOY, "resume": BAD_DEPLOY, "durable": BAD_DEPLOY,
+    "approve": {"payments-api": ["down", "HTTP 500 · 38%"]},
+    "timeout": {"search": ["warn", "p99 2.4 s"]},
+    "two-keys": {"orders-db": ["down", "bad rows 1,204"]},
+    "target-down": {"price-cache": ["warn", "stale · 6 h old"]},
+    "long": {"payments-api": ["warn", "checkout errors 4%"]},
+    "seal": {"orders-db": ["warn", "replica-2 lag 41 s"]},
 }
+# How long a change takes. Longer where the Mission asks the learner to stop the agent mid-change.
+CHANGE_SECONDS = {"break": 3.0, "resume": 3.0, "durable": 3.0}
+# Missions that open with the LLM provider failing.
+FLAKY = {"retry", "durable"}
+DOING = {"restart": "Restart", "scale": "Scale", "rollback": "Roll back", "flush": "Flush", "resync": "Resync"}
+DID = {"restart": "restarted", "scale": "scaled", "rollback": "rolled back", "flush": "flushed", "resync": "resynced"}
 FIXED = {
     "restart": ("payments-api", "200 · 44 ms", "payments-api restarted. Errors are back under 0.1%."),
     "scale": ("search", "p99 190 ms · 12 replicas", "search runs 12 replicas. p99 is 190 ms."),
@@ -164,10 +184,20 @@ class Production:
         self.services = healthy()
         self.cache_up = True
         self.pages: list[str] = []
+        self.broken: set[str] = set()       # what this Mission broke
+        self.fixed: set[str] = set()        # what a change has fixed since
+        self.applied: dict[str, int] = {}   # how many times each change was made
+        self.keys: dict[str, asyncio.Task] = {}  # changes that came with a key, by key
 
-    def reset(self, mission: int) -> None:
-        self.services = {**healthy(), **BROKEN.get(mission, {})}
+    def reset(self, key: str) -> None:
+        broken = BROKEN.get(key, {})
+        self.services = {**healthy(), **{name: list(state) for name, state in broken.items()}}
         self.cache_up = True
+        self.broken, self.fixed, self.applied, self.keys = set(broken), set(), {}, {}
+
+    @property
+    def all_fixed(self) -> bool:
+        return bool(self.broken) and self.broken <= self.fixed
 
     def status(self, service: str) -> str:
         if service in ("orders-db", "replica-2"):
@@ -176,16 +206,110 @@ class Production:
         return f"{service}: {state[1]}" if state else f"There is no service called {service}."
 
 
+# --- the pretend LLM provider ---------------------------------------------------------------
+# What the model does for each kind of report: the tools to use, in order.
+PLANS = [
+    (r"bad deploy|all three", [("restart_service", {"service": "payments-api"}),
+                               ("scale_service", {"service": "search", "replicas": 12}),
+                               ("flush_cache", {"cache": "price-cache"})]),
+    (r"\b500|crash|restart", [("restart_service", {"service": "payments-api"})]),
+    (r"slow|scale", [("scale_service", {"service": "search", "replicas": 12})]),
+    (r"corrupt|roll ?back|migration", [("rollback_database", {"database": "orders-db", "snapshot": "06:00"})]),
+    (r"stale|flush", [("flush_cache", {"cache": "price-cache"})]),
+    (r"resync|rotated", [("resync_replica", {"replica": "replica-2"})]),
+]
+# A flaky provider's answers, in a fixed order, so every learner sees the same failures and
+# five tries always get through.
+FAILURES = ["429", "503", "ok", "timeout", "ok"]
+
+
+class Provider:
+    """An OpenAI-compatible chat completions endpoint that plays a model which knows the runbook."""
+
+    def __init__(self) -> None:
+        self.flaky = False
+        self.calls = 0
+        self.errors = 0
+
+    def set(self, flaky: bool) -> None:
+        self.flaky, self.calls, self.errors = flaky, 0, 0
+
+    def outcome(self) -> str:
+        if not self.flaky:
+            return "ok"
+        kind = FAILURES[self.calls % len(FAILURES)]
+        self.calls += 1
+        if kind != "ok":
+            self.errors += 1
+        return kind
+
+    @staticmethod
+    def answer(messages: list[dict]) -> dict:
+        """The model's next message: the next tool of its plan, or its closing words."""
+        u = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=-1)
+        if u < 0:
+            return {"role": "assistant", "content": "Tell me what's wrong."}
+        said, after = str(messages[u].get("content") or "").lower(), messages[u + 1:]
+        ran = [c["function"]["name"] for m in after for c in (m.get("tool_calls") or [])]
+        results = [str(m.get("content") or "") for m in after if m.get("role") == "tool"]
+        for pattern, plan in PLANS:
+            if not re.search(pattern, said):
+                continue
+            for name, args in plan:
+                if name not in ran:
+                    call = {"id": f"call-{len(messages)}", "type": "function",
+                            "function": {"name": name, "arguments": json.dumps(args)}}
+                    return {"role": "assistant", "content": None, "tool_calls": [call]}
+            return {"role": "assistant", "content": " ".join(results) or "Done."}
+        return {"role": "assistant", "content": "I can restart, scale, roll back, flush or resync. What's wrong?"}
+
+
+class Plain:
+    """The plain agent's side of the chat: what the page shows, and the messages waiting for it.
+    The agent's own memory is in its process; this is only the screen."""
+
+    def __init__(self) -> None:
+        self.chat: list[dict] = []
+        self.waiting: list[str] = []
+        self.busy = False
+        self.crash: str | None = None
+        self.gen = 0                    # one per agent process: an old process's request gets nothing
+        self.wake = asyncio.Event()
+
+    def say(self, text: str, role: str = "assistant", kind: str | None = "status") -> None:
+        self.chat.append({"role": role, "content": text, "kind": kind})
+
+    def process_gone(self) -> None:
+        """The process ended: what it was doing and what waited for it are lost."""
+        self.busy, self.waiting = False, []
+        self.gen += 1
+        self.wake.set()
+
+    def reset(self) -> None:
+        self.chat, self.crash = [], None
+        self.process_gone()
+
+    def view(self, incident: str) -> dict:
+        return {"messages": self.chat, "pending": None, "question": None, "thinking": self.busy,
+                "run_id": "", "workflow_id": incident, "runs": []}
+
+
 class Lab:
-    """The processes behind the page: the agent's Worker, the Temporal UI, and a Temporal client."""
+    """The processes behind the page: the ops agent (a Temporal Worker, or the plain agent.py),
+    the Temporal UI, and a Temporal client."""
 
     def __init__(self, engine: Engine) -> None:
         self.engine = engine
         self.prod = Production()
-        self.prod.reset(engine.state.mission)
+        self.prod.reset(engine.mission.key)
+        self.provider = Provider()
+        self.provider.set(engine.mission.key in FLAKY)
+        self.plain = Plain()
         self.lock = asyncio.Lock()
         self.stage: str | None = None
         self.worker: subprocess.Popen | None = None
+        self.worker_kind: str | None = None   # "plain" (agent.py) or "temporal" (worker.py)
+        self.worker_log: Path | None = None
         self.spare: tuple[subprocess.Popen, Path] | None = None  # see spawn_spare
         self.spares = 0
         self.ui: subprocess.Popen | None = None
@@ -226,12 +350,33 @@ class Lab:
 
     def stop_worker(self) -> None:
         if self.worker_running:
-            self.worker.terminate()
-            try:
+            if self.worker_kind == "plain":
+                self.worker.kill()  # a crash: the plain agent gets no warning
                 self.worker.wait(3)
-            except subprocess.TimeoutExpired:
-                self.worker.kill()
+            else:
+                self.worker.terminate()
+                try:
+                    self.worker.wait(3)
+                except subprocess.TimeoutExpired:
+                    self.worker.kill()
         self.worker = None
+        if self.worker_kind == "plain":
+            self.plain.process_gone()
+
+    def reap(self) -> None:
+        """The plain agent died by itself: say why, as the last line of its traceback does."""
+        if self.worker_kind != "plain" or self.worker is None or self.worker.poll() is None:
+            return
+        lines = []
+        if self.worker_log is not None:
+            lines = [l.strip() for l in self.worker_log.read_text(errors="replace").splitlines() if l.strip()]
+        why = lines[-1] if lines else f"exit code {self.worker.returncode}"
+        why = why.split(" - {")[0][:200]  # "openai.RateLimitError: Error code: 429 - {...}"
+        self.worker = None
+        self.plain.process_gone()
+        self.plain.crash = why
+        self.plain.say(f"ops-agent crashed. {why}", kind="error")
+        self.engine.flag("crashed")
 
     def spawn_spare(self) -> None:
         """A Worker process that imports the libraries now and runs worker.py on "go" (warm_worker.py)."""
@@ -245,31 +390,40 @@ class Lab:
                                 env={**ENV, "AGENT_MODEL": MODEL}, stdin=subprocess.PIPE, stdout=log, stderr=log)
         self.spare = (proc, path)
 
-    async def start_worker(self) -> None:
+    async def start_worker(self, fresh: bool = True) -> None:
+        """Start the ops agent for this Mission: agent.py for a plain Mission, else the Temporal
+        Worker. `fresh` is a new deployment; without it (Start after Stop) the plain agent keeps
+        its progress file."""
         self.stage = "Starting the agent"
         self.agent_error = None
         self.stop_worker()
         subprocess.run(["pkill", "-f", "python worker.py"], check=False)
+        plain = self.engine.mission.kind == "plain"
+        script = "agent.py" if plain else "worker.py"
+        self.plain.crash = None
+        if plain and fresh:
+            PROGRESS.unlink(missing_ok=True)
         if self.spare is None or self.spare[0].poll() is not None:
             self.spawn_spare()
         if self.spare is not None:
             self.worker, path = self.spare
             self.spare = None
-            self.worker.stdin.write(b"go\n")
+            self.worker.stdin.write(f"go {script}\n".encode())
             self.worker.stdin.flush()
         else:  # no Exercise venv (a local run): start cold
             path = Path("/tmp/hitl-worker.log")
             log = open(path, "w")
-            self.worker = subprocess.Popen(["uv", "run", "python", "worker.py"], cwd=DEPLOYED,
+            self.worker = subprocess.Popen(["uv", "run", "python", script], cwd=DEPLOYED,
                                            env={**ENV, "AGENT_MODEL": MODEL}, stdout=log, stderr=log)
+        self.worker_kind, self.worker_log = ("plain" if plain else "temporal"), path
         for _ in range(600):
-            if "Worker connected" in path.read_text(errors="replace"):
+            if re.search("Worker connected|Agent ready", path.read_text(errors="replace")):
                 Path("/tmp/hitl-worker.pid").write_text(str(self.worker.pid))  # for diagnostics and tests
                 self.spawn_spare()  # ready for the next Deploy or Start Service
                 return
             if self.worker.poll() is not None:
                 break
-            await asyncio.sleep(0.1)
+            await asyncio.sleep(0.02)
         raise RuntimeError("The agent did not start. " + path.read_text(errors="replace")[-300:])
 
     async def start_ui(self) -> None:
@@ -327,6 +481,8 @@ class Lab:
 
     async def view(self) -> dict | None:
         """What the agent shows: its chat, the approval it waits on, its question. Cached while it's stopped."""
+        if self.engine.mission.kind == "plain":
+            return self.plain.view(f"incident-{4100 + self.engine.state.mission}") if self.plain.chat else None
         handle = self.handle()
         if handle is None:
             return None
@@ -335,8 +491,12 @@ class Lab:
                 view = await asyncio.wait_for(handle.query("view"), 3)
                 if view["run_id"] not in self.runs:
                     self.runs.append(view["run_id"])
-                if len(self.runs) > 1 and self.engine.state.mission == 5:
+                if len(self.runs) > 1 and self.engine.mission.key == "long":
                     self.engine.flag("continued")
+                messages = view.get("messages") or []
+                if (self.engine.mission.kind == "durable" and not view.get("thinking") and messages
+                        and messages[-1].get("kind") == "reply"):
+                    self.engine.flag("replied")
                 self.last_view = {**view, "workflow_id": handle.id, "runs": self.runs}
                 self.view_failed_since = None
             except Exception:
@@ -393,9 +553,31 @@ class Lab:
         except Exception:
             return False
 
+    @property
+    def agent_busy(self) -> bool:
+        """The agent is in the middle of something: an approval for Human in the Loop, else an incident."""
+        kind = self.engine.mission.kind
+        if kind == "plain":
+            return self.plain.busy
+        view = self.last_view or {}
+        return bool(view.get("pending")) if kind == "hitl" else bool(view.get("thinking"))
+
     async def chat(self, text: str) -> dict:
+        self.reap()
         if not self.worker_running:
             raise ValueError("The agent is stopped. Start the service first.")
+        mission = self.engine.mission
+        if mission.kind != "hitl" and self.prod.all_fixed:
+            # Asked again after everything was fixed: the same bad deploy, once more.
+            self.prod.reset(mission.key)
+            self.engine.unflag("fixed", "replied")
+        if mission.kind == "plain":
+            self.plain.say(text, role="user", kind=None)
+            self.plain.waiting.append(text)
+            self.plain.busy = True
+            self.plain.wake.set()
+            self.engine.flag("chat2" if "chat" in self.engine.flags() else "chat")
+            return {"ok": True}
         client = await self.temporal()
         wid = self.engine.incident()
         if wid is not None and not await self.incident_open(client, wid):
@@ -403,10 +585,40 @@ class Lab:
             wid, self.last_view, self.runs = None, None, []
         if wid is None:
             wid = self.engine.new_incident()
-            await client.start_workflow("IncidentAgent", {"model": MODEL, "history": []}, id=wid, task_queue=TASK_QUEUE)
+            await client.start_workflow(mission.workflow, {"model": MODEL, "history": []}, id=wid, task_queue=TASK_QUEUE)
         await client.get_workflow_handle(wid).execute_update("send", text)
+        if mission.kind == "durable" and self.last_view:
+            self.last_view["thinking"] = True  # until the next poll: Stop right now is mid-incident
         self.engine.flag("chat2" if "chat" in self.engine.flags() else "chat")
         return {"ok": True}
+
+    # --- production ---------------------------------------------------------------------
+
+    async def change(self, action: str, target: str) -> str:
+        """Make one change to production. It takes a few seconds, and a repeat is counted."""
+        prod, mission = self.prod, self.engine.mission
+        service, note, result = FIXED.get(action, (target, "changed", f"{action} {target}: done."))
+        if service == "price-cache" and not prod.cache_up:
+            raise HTTPException(503, "price-cache:6379 is unreachable")
+        plain = mission.kind == "plain"
+        if plain:
+            self.plain.say(f"{DOING.get(action, action)} {target}…")
+        prod.services[service] = ["work", "changing…"]
+        await asyncio.sleep(CHANGE_SECONDS.get(mission.key, 1.2))
+        times = prod.applied[f"{action} {target}"] = prod.applied.get(f"{action} {target}", 0) + 1
+        prod.fixed.add(service)
+        if times > 1:
+            again = f"{service} was {DID.get(action, 'changed')} {times} times."
+            prod.services[service] = ["warn", f"{DID.get(action, 'changed')} {times}×"]
+            self.engine.flag("duplicate")
+            result = f"{result} {again}"
+        else:
+            prod.services[service] = ["ok", note]
+        if plain:
+            self.plain.say(result)
+        if mission.kind != "hitl" and prod.all_fixed:
+            self.engine.flag("fixed")
+        return result
 
     async def decide(self, verdict: str) -> dict:
         if not self.worker_running:
@@ -451,14 +663,14 @@ class Lab:
         return {"ok": True}
 
     async def set_worker(self, running: bool) -> dict:
-        pending = bool((self.last_view or {}).get("pending"))
+        busy = self.agent_busy
         if running:
-            await self.start_worker()
+            await self.start_worker(fresh=False)
             if "stopped" in self.engine.flags():
                 self.engine.flag("restarted")
         else:
             self.stop_worker()
-            if pending:
+            if busy:
                 self.engine.flag("stopped")
         return {"ok": True}
 
@@ -482,10 +694,9 @@ class Lab:
         target.write_text("".join(current[:s] + edited[es:ee + 1] + current[e + 1:]))
 
     async def ship(self) -> dict:
-        n = self.engine.state.mission
         self.stage = f"Testing {self.engine.mission.todo}"
         # Only this Mission's tests: earlier TODOs are locked and already passed.
-        code, out = await self.run("workshop-check", str(EXERCISE), str(n), "only",
+        code, out = await self.run("workshop-check", str(EXERCISE), self.engine.mission.check, "only",
                                    env={**ENV, "WARM_PYTEST": TESTER_SOCKET})
         if code != 0:
             message = out.strip().splitlines()[-1] if out.strip() else "The tests failed."
@@ -509,6 +720,8 @@ class Lab:
     async def deploy(self) -> dict:
         """Test what the learner saved in VS Code. It reaches the agent only if it passes."""
         m = self.engine.mission
+        if not m.todo:
+            return {"ok": False, "message": "This Mission has no code to deploy."}
         if error := syntax_error(m.file, (EXERCISE / m.file).read_text()):  # no need to run tests on code Python can't read
             self.engine.record_deploy_failure()
             self.deploy_message = f"Line {error['line']} of {m.file}: {error['message']}"
@@ -520,6 +733,8 @@ class Lab:
         """What the page needs about the learner's file: the TODO's ask, a syntax error, and
         whether a saved change is ready to Deploy."""
         m = self.engine.mission
+        if not m.todo:
+            return {"ask": "", "syntax": None, "ready": False}
         path = EXERCISE / m.file
         try:
             error = syntax_error(m.file, path.read_text())
@@ -552,8 +767,8 @@ class Lab:
         with contextlib.suppress(Exception):  # moving on must not depend on the agent
             await self.start_worker()
         self.engine.skip()
-        if self.engine.state.mission == 6:
-            return {"ok": True, "mission": 6}
+        if self.engine.state.mission == self.engine.last:
+            return {"ok": True, "mission": self.engine.last}
         return await self.advance()
 
     async def advance(self) -> dict:
@@ -562,13 +777,25 @@ class Lab:
             with contextlib.suppress(Exception):
                 await handle.terminate("Incident closed")
         mission = self.engine.advance()
-        self.prod.reset(mission)
+        self.enter()
+        with contextlib.suppress(Exception):
+            await self.right_agent()
+        return {"ok": True, "mission": mission}
+
+    async def right_agent(self) -> None:
+        """A plain Mission starts its agent afresh. Any other needs a Temporal Worker: the one
+        that is running, or a new one."""
+        if self.engine.mission.kind == "plain" or not self.worker_running or self.worker_kind != "temporal":
+            await self.start_worker()
+
+    def enter(self) -> None:
+        """A Mission begins: its broken production, an empty chat, and its LLM provider."""
+        key = self.engine.mission.key
+        self.prod.reset(key)
+        self.provider.set(key in FLAKY)
+        self.plain.reset()
         self.last_view, self.runs = None, []
         self.deploy_message, self.failed_block, self.shipped_block = None, None, None
-        if not self.worker_running:
-            with contextlib.suppress(Exception):
-                await self.start_worker()
-        return {"ok": True, "mission": mission}
 
     async def goto(self, mission: int) -> dict:
         """Instruqt opened this Mission's page. Close the last incident and load this one.
@@ -580,11 +807,8 @@ class Lab:
             with contextlib.suppress(Exception):
                 await handle.terminate("Incident closed")
         self.engine.goto(mission)
-        self.prod.reset(mission)
-        self.last_view, self.runs = None, []
-        self.deploy_message, self.failed_block, self.shipped_block = None, None, None
-        if not self.worker_running:
-            await self.start_worker()
+        self.enter()
+        await self.right_agent()
         return {"ok": True, "mission": mission}
 
     async def solve(self) -> dict:
@@ -619,7 +843,7 @@ async def lifespan(_: FastAPI):
         lab.spare[0].kill()
 
 
-app = FastAPI(title="Human in the Loop", lifespan=lifespan)
+app = FastAPI(title="Mission Control", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 # The Codec Server is called by the Temporal UI from the learner's browser.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -671,8 +895,12 @@ async def index():
 async def state():
     with contextlib.suppress(Exception):
         await lab.temporal()
+    lab.reap()
+    incident = await lab.view()
     return {**engine.view(), "stage": lab.stage, "busy": lab.lock.locked(), "worker": lab.worker_running,
-            "incident": await lab.view(), "services": lab.prod.services, "cache_up": lab.prod.cache_up,
+            "incident": incident, "services": lab.prod.services, "cache_up": lab.prod.cache_up,
+            "agent_busy": lab.agent_busy, "crash": lab.plain.crash,
+            "flaky": lab.provider.flaky, "provider_errors": lab.provider.errors,
             "deploy_message": lab.deploy_message, "model": MODEL, "nav": NAV,
             # The sandbox's clock: countdowns use it, not the learner's possibly different one.
             "now": datetime.now(timezone.utc).isoformat(), "healed": lab.healed, "agent_error": lab.agent_error,
@@ -683,7 +911,7 @@ async def state():
 async def file():
     m = engine.mission
     content = (EXERCISE / m.file).read_text()
-    start, end = todo_bounds(content.splitlines(), m.todo)
+    start, end = todo_bounds(content.splitlines(), m.todo) if m.todo else (0, 0)
     return {"name": m.file, "todo": m.todo, "content": content, "start": start, "end": end,
             "editable": not engine.deployed()}
 
@@ -796,17 +1024,23 @@ class ChangeBody(BaseModel):
     action: str
     target: str
     args: dict = {}
+    key: str = ""
 
 
 @app.post("/api/production/change")
 async def production_change(body: ChangeBody):
-    service, note, result = FIXED.get(body.action, (body.target, "changed", f"{body.action} {body.target}: done."))
-    if service == "price-cache" and not lab.prod.cache_up:
-        raise HTTPException(503, "price-cache:6379 is unreachable")
-    lab.prod.services[service] = ["work", "changing…"]
-    await asyncio.sleep(1.2)
-    lab.prod.services[service] = ["ok", note]
-    return {"result": result}
+    # Shielded: a change that started finishes, even if the agent that asked for it is gone.
+    if not body.key:
+        return {"result": await asyncio.shield(asyncio.ensure_future(lab.change(body.action, body.target)))}
+    # A change with a key is made once. A repeat of the key gets the first one's result.
+    task = lab.prod.keys.get(body.key)
+    if task is None:
+        task = lab.prod.keys[body.key] = asyncio.ensure_future(lab.change(body.action, body.target))
+    try:
+        return {"result": await asyncio.shield(task)}
+    except HTTPException:
+        lab.prod.keys.pop(body.key, None)  # it failed: the next try is a new one
+        raise
 
 
 @app.post("/api/production/page")
@@ -818,6 +1052,91 @@ async def production_page(body: dict):
 @app.get("/api/production/status/{service}")
 async def production_status(service: str):
     return {"result": lab.prod.status(service)}
+
+
+# --- the plain agent's chat, called by service.py in the agent's process --------------------
+
+class Started(BaseModel):
+    remembered: int = 0
+    resuming: bool = False
+
+
+@app.post("/api/agent/started")
+async def agent_started(body: Started):
+    """A new agent process is up. What it remembers is what it read from its progress file."""
+    p = lab.plain
+    p.busy = body.resuming
+    asked = any(m["role"] == "user" for m in p.chat)
+    stopped = "stopped" in engine.flags()
+    if body.resuming:
+        p.say(f"ops-agent started. It read {body.remembered} messages from progress.json and carries on.")
+        if stopped:
+            engine.flag("resumed")
+    elif asked and body.remembered == 0:
+        p.say("ops-agent started with an empty memory. It knows nothing about this incident.")
+        if stopped:
+            engine.flag("forgot")
+    elif asked:
+        p.say(f"ops-agent started. It remembers {body.remembered} messages.")
+    return {"gen": p.gen}
+
+
+@app.get("/api/agent/next")
+async def agent_next(gen: int):
+    """The next chat message for the agent, held open until there is one."""
+    p, deadline = lab.plain, time.monotonic() + 25
+    while gen == p.gen and time.monotonic() < deadline:
+        if p.waiting:
+            return {"text": p.waiting.pop(0)}
+        p.wake.clear()
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(p.wake.wait(), max(0.01, deadline - time.monotonic()))
+    return Response(status_code=204)
+
+
+@app.post("/api/agent/reply")
+async def agent_reply(body: Text):
+    lab.plain.say(body.text, kind="reply")
+    lab.plain.busy = False
+    engine.flag("replied")
+    return {"ok": True}
+
+
+# --- the pretend LLM provider ----------------------------------------------------------------
+
+@app.post("/api/provider")
+async def provider(body: Running):
+    """The Control Panel's switch: running is a healthy provider, not running a flaky one."""
+    lab.provider.set(not body.running)
+    if not body.running:
+        engine.flag("flaky")
+    return {"ok": True}
+
+
+def provider_error(status: int, kind: str, message: str) -> JSONResponse:
+    if engine.mission.kind == "plain":
+        lab.plain.say(f"LLM provider: {status} {message}")
+    return JSONResponse({"error": {"message": message, "type": kind, "code": kind}}, status)
+
+
+@app.post("/api/llm/v1/chat/completions")
+async def llm(request: Request):
+    body = await request.json()
+    outcome = lab.provider.outcome()
+    if outcome == "429":
+        return provider_error(429, "rate_limit_exceeded", "Rate limit reached. Try again in a moment.")
+    if outcome == "503":
+        return provider_error(503, "server_error", "The model is overloaded.")
+    if outcome == "timeout":
+        if engine.mission.kind == "plain":
+            lab.plain.say("LLM provider: no answer (timed out).")
+        await asyncio.sleep(1.3)  # longer than the agent waits (llm.py: timeout of 1 second)
+    message = Provider.answer(body.get("messages") or [])
+    return {"id": f"chatcmpl-{lab.provider.calls}", "object": "chat.completion", "created": int(time.time()),
+            "model": body.get("model", "ops-model"),
+            "choices": [{"index": 0, "message": message,
+                         "finish_reason": "tool_calls" if message.get("tool_calls") else "stop"}],
+            "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}}
 
 
 # --- the Temporal UI and the Codec Server -------------------------------------------------
@@ -846,7 +1165,7 @@ async def codec(request: Request, encode: bool) -> Response:
     sealed = any(p.metadata.get("encoding") == b"binary/encrypted" for p in payloads.payloads)
     key = load_codec()
     result = await (key.encode(payloads.payloads) if encode else key.decode(payloads.payloads))
-    if sealed and not encode and engine.state.mission == 6:
+    if sealed and not encode and engine.mission.key == "seal":
         engine.flag("codec")
     return Response(json_format.MessageToJson(Payloads(payloads=result)), media_type="application/json")
 

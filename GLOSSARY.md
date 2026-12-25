@@ -9,19 +9,30 @@ pages use.
 ### The lab
 
 **Lab**:
-One hands-on unit of the workshop that a learner works through in their own Sandbox. Human in the Loop is a Lab.
-_Avoid_: Module, exercise (an Exercise is the code inside a Lab)
+The workshop's one hands-on unit, which a learner works through in their own Sandbox as a single run of Missions.
+_Avoid_: Exercise (an Exercise is the code inside the Lab)
 
 **Mission**:
-One step of a Lab with a situation, a goal and one TODO to write. Human in the Loop has six, done in order.
-_Avoid_: Challenge, level, task, page
+One step of the Lab with a situation, a goal and at most one TODO to write. Missions are done in order and numbered straight through the Lab. "Module" means the same thing; Mission is the word the Lab uses.
+_Avoid_: Module, challenge, level, task, page
 
 **Mission Control**:
 The single screen a learner works in: the ops agent's chat, Production, Approvals, VS Code and the Temporal UI.
 _Avoid_: The game UI, dashboard
 
-**Mission bar**:
-The row at the top of Mission Control that names the Mission and its goal and moves the learner on.
+**Mission panel**:
+The gold panel in Mission Control that names the Mission and its goal and moves the learner on.
+
+**Plain agent**:
+The ops agent as one Python process with nothing underneath it: a loop around a model, with its memory in that process. Missions 1 to 4 build it, break it and patch it by hand.
+_Avoid_: Naive agent, simple agent, script agent
+
+**Durable agent**:
+The same ops agent run by Temporal, so a failed step is retried and a finished step is kept when its process dies.
+
+**LLM provider**:
+The service the agent asks for the model's next move. In the Lab it is a pretend one the learner can make fail.
+_Avoid_: The model (the model is what answers; the provider is what can be down)
 
 **Exercise**:
 The Lab's code as the learner receives it, with the TODOs unwritten.

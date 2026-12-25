@@ -5,7 +5,7 @@
 Importing temporalio and the OpenAI Agents SDK takes a second or two, which a
 Deploy or Start Service would otherwise wait on. The game keeps one of these
 ready: it imports the libraries, then waits for a line on stdin. On "go" it runs
-the learner's worker.py, importing their code fresh at that moment, so it always
+the learner's worker.py (or the script named after "go"), importing their code fresh at that moment, so it always
 runs what was just deployed. Until then a SIGTERM simply ends it.
 """
 
@@ -18,7 +18,10 @@ import temporalio.client  # noqa: F401
 import temporalio.contrib.openai_agents  # noqa: F401
 import temporalio.worker  # noqa: F401
 
-if sys.stdin.readline().strip() == "go":
+# "go" runs worker.py; "go agent.py" runs the plain agent of the Lab's first Missions.
+line = sys.stdin.readline().split()
+if line[:1] == ["go"]:
+    script = line[1] if len(line) > 1 else "worker.py"
     sys.path.insert(0, os.getcwd())
-    sys.argv = ["worker.py"]
-    runpy.run_path("worker.py", run_name="__main__")
+    sys.argv = [script]
+    runpy.run_path(script, run_name="__main__")

@@ -1,4 +1,4 @@
-"""The ops agent's Worker: runs the Workflow, its Activities, and every LLM call as an Activity.
+"""The ops agent's Worker: runs the Workflows, their Activities, and every LLM call as an Activity.
 
     uv run python worker.py
 
@@ -17,8 +17,9 @@ from temporalio.client import Client
 from temporalio.contrib.openai_agents import ModelActivityParameters, OpenAIAgentsPlugin
 from temporalio.worker import Worker
 
-from activities import apply_change, check_status, page_manager
+from activities import apply_change, ask_model, check_status, page_manager
 from codec import data_converter
+from durable import DurableAgent
 from model import ScriptedModelProvider
 from shared import TASK_QUEUE
 from workflow import IncidentAgent
@@ -43,8 +44,8 @@ async def main() -> None:
     worker = Worker(
         client,
         task_queue=TASK_QUEUE,
-        workflows=[IncidentAgent],
-        activities=[apply_change, page_manager, check_status],
+        workflows=[IncidentAgent, DurableAgent],
+        activities=[apply_change, page_manager, check_status, ask_model],
     )
     # Stop Service sends SIGTERM. Shutting down cleanly tells Temporal at once, so
     # the next Worker picks up this one's Workflows without waiting out a timeout.
