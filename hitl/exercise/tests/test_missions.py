@@ -16,7 +16,6 @@ from collections.abc import Callable
 from datetime import timedelta
 
 import pytest
-import pytest_asyncio
 from temporalio import activity
 from temporalio.api.enums.v1 import EventType
 from temporalio.client import Client, WorkflowHandle
@@ -29,10 +28,6 @@ from shared import Change, Decision, IncidentInput
 os.environ["AGENT_MODEL"] = "scripted"
 from worker import plugin  # noqa: E402
 from workflow import IncidentAgent
-
-# A low threshold so Temporal suggests continue-as-new after a short chat.
-CAN_EVENTS = 40
-
 
 class Production:
     """The fake production the test Activities change."""
@@ -66,19 +61,6 @@ async def fake_page(change: Change) -> str:
 @activity.defn(name="check_status")
 async def fake_status(service: str) -> str:
     return f"{service}: replica-2 is 41 s behind"
-
-
-@pytest_asyncio.fixture(scope="session")
-async def env():
-    # The game's Deploy keeps a dev server running with the same dynamic config, so
-    # its tests skip the start-up.
-    if address := os.environ.get("TEMPORAL_TEST_ADDRESS"):
-        yield WorkflowEnvironment.from_client(await Client.connect(address))
-        return
-    async with await WorkflowEnvironment.start_local(
-        dev_server_extra_args=["--dynamic-config-value", f"limit.historyCount.suggestContinueAsNew={CAN_EVENTS}"],
-    ) as env:
-        yield env
 
 
 async def connect(env: WorkflowEnvironment) -> Client:

@@ -1,4 +1,7 @@
-"""Human in the Loop's rules: six Missions, what each one's Deploy edits, and progress.
+"""The Lab's rules: its Missions, what each one's Deploy edits, and progress.
+
+In Codespaces (HITL_NAV=game) the Lab is eleven Missions: five on a plain agent that
+becomes durable, then the six Human in the Loop Missions. On Instruqt it is those six alone.
 
 Pure state, no processes, so the rules are unit-tested without a sandbox
 (tests/test_engine.py). server.py does the real work and reports what happened.
@@ -7,6 +10,7 @@ the facts those steps read: what was deployed, decided, stopped, seen.
 """
 
 import json
+import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -20,34 +24,93 @@ class Mission:
     solution: str
     # Flags that must be set before the Mission counts as complete (the page checks the rest).
     proof: tuple[str, ...]
+    # What the page and the server call this Mission, wherever it sits in the Lab.
+    key: str = ""
+    # workshop-check's argument: a Challenge number, or the pytest marker of this Mission's tests.
+    check: str = ""
+    # What runs as the ops agent: "plain" is agent.py as a bare process; "durable" and "hitl"
+    # are a Temporal Worker running this Workflow.
+    kind: str = "hitl"
+    workflow: str = "IncidentAgent"
 
 
-MISSIONS = {
+STEP = """reply = await ask_model(messages)
+messages.append(reply)
+if not reply.get("tool_calls"):
+    return reply["content"]
+for call in reply["tool_calls"]:
+    result = await run_tool(call)
+    messages.append(tool_message(call, result))
+return None"""
+RETRY = """for attempt in range(4):
+    try:
+        return await call_model(messages)
+    except openai.APIError:
+        await asyncio.sleep(0.2 * 2**attempt)
+return await call_model(messages)"""
+RESUME = """def checkpoint(messages):
+    PROGRESS.write_text(json.dumps(messages))
+
+def restore():
+    return json.loads(PROGRESS.read_text()) if PROGRESS.exists() else []"""
+ACTIVITY = """result = await workflow.execute_activity(
+    apply_change, change,
+    start_to_close_timeout=timedelta(seconds=10),
+    retry_policy=RetryPolicy(initial_interval=timedelta(seconds=1)))"""
+
+# The plain agent, broken and fixed by hand, then on Temporal.
+DURABLE = [
+    Mission("Build", "agent.py", "TODO 1",
+            "Ask the model, add its reply, then either return its content or run each tool call and add its result.",
+            STEP, ("fixed", "replied"), "build", "build", "plain"),
+    Mission("Break", "agent.py", "", "Nothing to write here: stop the agent, then make the LLM provider flaky.",
+            "", ("stopped", "forgot", "crashed"), "break", "", "plain"),
+    Mission("Retry", "agent.py", "TODO 3",
+            "Wrap call_model in a loop of 5 tries. Catch openai.APIError and sleep 0.2 * 2**attempt before the next try.",
+            RETRY, ("fixed", "replied"), "retry", "retry", "plain"),
+    Mission("Resume", "agent.py", "TODO 4",
+            "checkpoint() writes json.dumps(messages) to PROGRESS. restore() reads it back, or returns [] if there is no file.",
+            RESUME, ("stopped", "resumed", "fixed", "replied"), "resume", "resume", "plain"),
+    Mission("Durable", "durable.py", "TODO 5",
+            "Call workflow.execute_activity(apply_change, change, ...) with a start_to_close_timeout and a RetryPolicy.",
+            ACTIVITY, ("stopped", "restarted", "fixed", "replied"), "durable", "durable", "durable", "DurableAgent"),
+]
+
+HITL = {
     1: Mission("Approve it", "workflow.py", "TODO 1",
                "Wait until the decide Update sets self.decision. Pass timeout=APPROVAL_TIMEOUT.",
                "await workflow.wait_condition(lambda: self.decision is not None, timeout=APPROVAL_TIMEOUT)",
-               ("decided", "restarted")),
+               ("decided", "restarted"), "approve", "1"),
     2: Mission("Nobody answered", "workflow.py", "TODO 2",
                "Give each approver 20 seconds: a timedelta, not None.",
                "APPROVAL_TIMEOUT: timedelta | None = timedelta(seconds=20)",
-               ("escalated", "decided")),
+               ("escalated", "decided"), "timeout", "2"),
     3: Mission("Two keys", "workflow.py", "TODO 3",
                'A high blast radius change needs ["on-call", "db-owner"]. Anything else needs ["on-call"].',
                'levels = ["on-call", "db-owner"] if change.blast_radius == "high" else ["on-call"]',
-               ("decided",)),
+               ("decided",), "two-keys", "3"),
     4: Mission("Target down", "workflow.py", "TODO 4",
                "Ask the human with self.ask(text, options) and keep their answer in choice.",
                'choice = await self.ask(f"{change.summary} failed: {err.cause}", ["retry", "skip", "abort"])',
-               ("answered",)),
+               ("answered",), "target-down", "4"),
     5: Mission("Long incident", "workflow.py", "TODO 5",
                "Continue as new with an IncidentInput that carries model=self.model and history=self.messages.",
                "workflow.continue_as_new(IncidentInput(model=self.model, history=self.messages))",
-               ("continued",)),
+               ("continued",), "long", "5"),
     6: Mission("Seal the chat", "codec.py", "TODO 6",
                "Return the default Data Converter with EncryptionCodec() as its payload_codec.",
                "return dataclasses.replace(temporalio.converter.default(), payload_codec=EncryptionCodec())",
-               ("codec",)),
+               ("codec",), "seal", "6"),
 }
+
+
+def lab(full: bool) -> dict[int, Mission]:
+    """The Lab's Missions, numbered straight through."""
+    hitl = list(HITL.values())
+    return dict(enumerate((DURABLE + hitl) if full else hitl, 1))
+
+
+MISSIONS = lab(os.environ.get("HITL_NAV") == "game")
 LAST = max(MISSIONS)
 
 # After this many failed Deploys in a Mission, HQ offers to patch the code.
@@ -68,14 +131,13 @@ class State:
     patched: list[int] = field(default_factory=list)
     skipped: list[int] = field(default_factory=list)
 
-    @property
-    def complete(self) -> bool:
-        return LAST in self.done
 
 
 class Engine:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, missions: dict[int, Mission] | None = None) -> None:
         self.path = path
+        self.missions = missions or MISSIONS
+        self.last = max(self.missions)
         self.state = State()
         if path.exists():
             self.state = State(**json.loads(path.read_text()))
@@ -86,7 +148,7 @@ class Engine:
 
     @property
     def mission(self) -> Mission:
-        return MISSIONS[self.state.mission]
+        return self.missions[self.state.mission]
 
     # --- facts ------------------------------------------------------------------
 
@@ -102,12 +164,27 @@ class Engine:
         self.save()
         return True
 
+    def unflag(self, *names: str) -> None:
+        """Forget facts about the current Mission: the learner is doing that part again."""
+        key = str(self.state.mission)
+        self.state.flags[key] = [f for f in self.state.flags.get(key, []) if f not in names]
+        self.save()
+
     def deployed(self, mission: int | None = None) -> bool:
-        return (mission or self.state.mission) in self.state.deployed
+        """This Mission's TODO is deployed. A Mission with nothing to write has nothing to deploy."""
+        m = mission or self.state.mission
+        return m in self.state.deployed or not self.missions[m].todo
+
+    def number(self, key: str) -> int | None:
+        return next((n for n, m in self.missions.items() if m.key == key), None)
 
     def sealed(self) -> bool:
-        """Mission 6's code is deployed: the chat is encrypted from now on."""
-        return 6 in self.state.deployed
+        """Seal the chat's code is deployed: the chat is encrypted from now on."""
+        return self.number("seal") in self.state.deployed
+
+    @property
+    def finished(self) -> bool:
+        return self.last in self.state.done
 
     def record_deploy(self) -> None:
         if self.state.mission not in self.state.deployed:
@@ -169,7 +246,7 @@ class Engine:
     def advance(self) -> int:
         if self.state.mission not in self.state.done:
             raise ValueError(f"Mission {self.state.mission} isn't complete yet.")
-        if self.state.mission >= LAST:
+        if self.state.mission >= self.last:
             raise ValueError("Every Mission is complete.")
         self.state.mission += 1
         self.save()
@@ -178,7 +255,7 @@ class Engine:
     def goto(self, mission: int) -> None:
         """Instruqt opened this Mission's page. Its pages are gated, so every earlier Mission
         was checked (or solved for the learner) already."""
-        if mission not in MISSIONS:
+        if mission not in self.missions:
             raise ValueError(f"There is no Mission {mission}.")
         for m in range(1, mission):
             for done in (self.state.deployed, self.state.done):
@@ -191,7 +268,8 @@ class Engine:
         s, m = self.state, self.mission
         return {
             "mission": s.mission, "name": m.name, "file": m.file, "todo": m.todo,
+            "key": m.key, "kind": m.kind, "last": self.last,
             "done": s.done, "deployed": self.deployed(), "flags": self.flags(),
             "can_patch": self.can_patch(), "failures": s.failures.get(str(s.mission), 0),
-            "complete": s.complete, "sealed": self.sealed(), "skipped": s.skipped,
+            "complete": self.finished, "sealed": self.sealed(), "skipped": s.skipped,
         }

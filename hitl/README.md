@@ -20,6 +20,30 @@ needs their yes. Each Mission adds one Temporal pattern to the agent's code.
 | 5 Long incident | opens an incident log, simulates three hours | 5 `continue_as_new` with the messages | Workflow Execution Continued As New |
 | 6 Seal the chat | pastes a password, seals the chat, connects the Codec Server | 6 `payload_codec=EncryptionCodec()` | `binary/encrypted`, then readable through `/codec` |
 
+## Missions 1 to 5: the plain agent (Codespaces only)
+
+In a codespace the Lab opens with five Missions before the six above, which then show as
+Missions 6 to 11. They use the same screen and the same Production.
+
+| Mission | The learner | TODO | What it shows |
+|---|---|---|---|
+| 1 Build | writes the agent's step, asks it to fix a bad deploy | 1 `step` in `agent.py` | an agent is a loop around a model |
+| 2 Break | stops the agent mid-incident, makes the LLM provider flaky | none | a crash loses its memory, one 429 kills it |
+| 3 Retry | writes a retry with backoff | 3 `ask_model` in `agent.py` | the agent survives 429s, 503s and timeouts |
+| 4 Resume | writes a progress file, stops the agent mid-change, starts it | 4 `checkpoint` and `restore` | it resumes, but someone must start it and one change runs twice |
+| 5 Durable | runs the change as an Activity, stops the Worker mid-incident | 5 `run_tool` in `durable.py` | Temporal retries and resumes; the change's key stops a repeat |
+
+- **The plain agent** (`agent.py`, with `llm.py`, `production.py` and `service.py`) is one
+  process with no Temporal. Stop kills it, and what it knew goes with it.
+- **The LLM provider** is a pretend OpenAI-compatible endpoint the game serves under
+  `/api/llm`. It plays a model that knows the runbook, and the `llm-provider` switch in
+  Production makes it fail in a fixed order: 429, 503, ok, timeout, ok.
+- **Production** counts how often each change is made, so a repeated change shows.
+- **The durable agent** (`durable.py`) is the same loop as a Workflow on the same Worker.
+
+Instruqt runs only the six Human in the Loop Missions: `HITL_NAV=game` (set by
+`.devcontainer/start-lab.sh`) is what adds the first five.
+
 The screen is a split view: the app on the left, the real Temporal Web UI on
 the right, always visible.
 

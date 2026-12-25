@@ -25,6 +25,10 @@ markers = [
     "challenge4: TODO 4, a failed action asks the human",
     "challenge5: TODO 5, a long incident continues as new",
     "challenge6: TODO 6, every Payload is encrypted",
+    "build: the plain agent's step runs the tools the model asks for",
+    "retry: a failing LLM provider is asked again, with backoff",
+    "resume: the plain agent saves its progress and reads it back",
+    "durable: on Temporal every change to production is an Activity",
 ]
 
 [tool.basedpyright]

@@ -9,6 +9,7 @@ import os
 import httpx
 from temporalio import activity
 
+from llm import call_model
 from shared import Change
 
 PRODUCTION_URL = os.environ.get("PRODUCTION_URL", "http://127.0.0.1:8080/api/production")
@@ -24,7 +25,8 @@ async def post(path: str, body: dict) -> str:
 @activity.defn
 async def apply_change(change: Change) -> str:
     """Make the change. Raises if the target is unreachable, so Temporal retries it."""
-    return await post("change", {"action": change.action, "target": change.target, "args": change.args})
+    return await post("change", {"action": change.action, "target": change.target, "args": change.args,
+                                 "key": change.key})
 
 
 @activity.defn
@@ -40,3 +42,9 @@ async def check_status(service: str) -> str:
         response = await http.get(f"{PRODUCTION_URL}/status/{service}")
         response.raise_for_status()
         return response.json()["result"]
+
+
+@activity.defn
+async def ask_model(messages: list[dict]) -> dict:
+    """One question to the LLM provider. It raises when the provider fails, so Temporal retries it."""
+    return await call_model(messages)

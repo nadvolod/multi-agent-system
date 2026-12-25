@@ -1,5 +1,5 @@
-// Human in the Loop's page: one screen inside Instruqt 2.0, driven by the game server's /api.
-// Paths are relative so the page works behind Instruqt's proxy.
+// Mission Control's page: one screen, driven by the game server's /api.
+// Paths are relative so the page works behind a proxy (Codespaces, Instruqt).
 //
 // Each Mission is a list of steps. The coach shows the first step not done yet,
 // with a ring on its target and a one-line instruction. Steps read facts the
@@ -10,6 +10,9 @@
 //    by itself when its last step is done; Next mission moves on, Hint and Solve for me help.
 //  - otherwise Instruqt: each Mission is its own Instruqt page, whose setup script loads
 //    the Mission (POST /api/mission) and whose Check and Solve for me move the learner on.
+// The Lab's first Missions run a plain agent (S.kind "plain": agent.py as a bare process, no
+// Temporal), then the same agent on Temporal ("durable"), then Human in the Loop ("hitl").
+// A Mission is found by its key (S.key), so its number can change with the Lab around it.
 // The learner writes code in VS Code (code-server, framed under /code); Deploy tests what
 // is saved on disk.
 "use strict";
@@ -115,7 +118,7 @@ function failTip() {
 const EDIT = () => ({ key: "edit", tab: "code", el: () => $("deploy"),
   tip: S.syntax ? `Python can't read line ${S.syntax.line} of ${S.file}: ${S.syntax.message.replace(/^\w+Error: /, "")}.`
     : S.deploy_message ? failTip()
-    : `Fill the amber ${S.todo} block in ${S.file}. ${S.ask || ""} Save it: Ctrl+S, or \u2318S on a Mac. Then Deploy.`,
+    : `Fill the amber ${S.todo} block in ${S.file}. ${(S.ask || "").length < 110 ? S.ask || "" : "Its comment says what to write."} Save it: Ctrl+S, or \u2318S on a Mac. Then Deploy.`,
   done: () => S.deployed || S.ready });
 const DEPLOY = () => ({ key: "deploy", tab: "code", el: () => $("deploy"), tip: "Saved. Deploy.", done: () => S.deployed });
 const CHIP = (flag) => ({ key: "chip-" + flag, el: () => document.querySelector(".chip"), tip: "Send this.", done: () => has(flag) });
@@ -150,8 +153,73 @@ const CODEC = () => [
     tip: "Apply.", done: () => has("codec") || !!uiStore("endpoint") },
 ];
 
+// --- the plain agent's Missions ---------------------------------------------------------------
+const BAD_DEPLOY = "A bad deploy broke payments-api, search and price-cache. Fix all three.";
+const changing = () => !!S && Object.values(S.services).some(([s]) => s === "work");
+const finished = () => has("fixed") && has("replied");
+// The agent finished (or died) before the learner stopped it: offer the request again.
+const missed = () => has("chat") && !S.agent_busy && !has("stopped") && S.worker;
+const RESEND = () => ({ key: "resend", el: () => document.querySelector(".chip"), done: () => false,
+  tip: "Too late: it already finished. Send it again, and stop the agent while it works." });
+const dupes = () => Object.entries(S.services).filter(([, [, note]]) => /\d+×$/.test(note)).map(([n]) => n);
+
 const MISSIONS = {
-  1: {
+  build: {
+    situation: "A bad deploy broke three services. Your ops agent is a plain Python script, and the step that makes it an agent is empty.",
+    goal: "The agent fixes all three services by itself: it asks the model, runs the tool the model picks, and repeats.",
+    lesson: "An agent is a loop around a model: ask it, run the tools it asks for, add the results, ask again, until it answers in words. Everything it knows is the <code>messages</code> list in one process.",
+    chips: () => (S.deployed && !has("chat") ? [BAD_DEPLOY] : []),
+    steps: () => [EDIT(), DEPLOY(), CHIP("chat"),
+      { key: "watch", el: () => $("services"), tip: "Watch it work: one tool at a time, until all three are green.", done: finished }],
+  },
+  break: {
+    situation: "The same bad deploy, the same agent. This time things go wrong around it: its process dies, and its LLM provider fails.",
+    goal: "See what one crash and one failed model call do to an agent that is only a script.",
+    lesson: "The script has nothing underneath it. A crash took its memory with it, nothing restarted it, and one <code>429</code> from the provider killed it. Production is still broken.",
+    chips: () => (!has("chat") || missed() || (has("flaky") && !has("crashed") && S.worker && !S.agent_busy) ? [BAD_DEPLOY] : []),
+    steps: () => [CHIP("chat"),
+      missed() ? RESEND()
+        : { key: "stop", el: () => $("svc-btn"), tip: "Crash it: stop the agent while it is fixing things.", ready: () => S.agent_busy, done: () => has("stopped") },
+      { key: "gone", el: () => $("services"), tip: "The agent is gone mid-incident. What it had not fixed yet is still broken.",
+        done: () => has("forgot") || (lookedAt ||= Date.now(), Date.now() - lookedAt > 5000) },
+      { key: "start", el: () => $("svc-btn"), tip: "Nothing restarts it for you. Start it.", done: () => has("forgot") },
+      { key: "flaky", el: () => $("llm-btn"), tip: "It is back, with no memory of the incident. Now a second failure: make the LLM provider flaky.", done: () => has("flaky") },
+      { key: "again", el: () => document.querySelector(".chip"), tip: "Ask it again.", done: () => has("crashed") }],
+  },
+  retry: {
+    situation: "The LLM provider is failing: rate limits, server errors and timeouts. One of them kills the agent.",
+    goal: "The agent fixes all three services while the provider keeps failing.",
+    lesson: "A retry with backoff carried the agent through every <code>429</code>, <code>503</code> and timeout. You wrote it, you tuned it, and it covers this one call only.",
+    chips: () => (S.deployed && (!has("chat") || (!S.agent_busy && !finished() && S.worker)) ? [BAD_DEPLOY] : []),
+    steps: () => [EDIT(), DEPLOY(), CHIP("chat"),
+      { key: "watch", el: () => $("svc-llm"), tip: "The provider is failing. Watch your retries carry the agent through.", done: finished }],
+  },
+  resume: {
+    situation: "The agent survives a bad provider now. A crash still wipes its memory.",
+    goal: "A restarted agent picks the incident up where it stopped, without being asked again.",
+    lesson: () => "The agent read its progress file and carried on. Two gaps are left. You had to start it yourself: at 3 a.m. nobody does. " + (dupes().length
+      ? `And ${dupes().join(", ")} was changed twice: the crash came after the change and before the save. `
+      : "And a crash after a change and before its save repeats that change. ") + "Closing those by hand means a supervisor, a write-ahead log and idempotent changes.",
+    chips: () => (S.deployed && (!has("chat") || missed()) ? [BAD_DEPLOY] : []),
+    steps: () => [EDIT(), DEPLOY(), CHIP("chat"),
+      missed() ? RESEND()
+        : { key: "stop", el: () => $("svc-btn"), tip: "Stop the agent now, while a service says changing…", ready: changing, done: () => has("stopped") },
+      { key: "start", el: () => $("svc-btn"), tip: "Start it. This time it has a progress file to read.", done: () => has("resumed") },
+      { key: "watch", el: () => $("services"), tip: "It carries on without being asked. Watch how many times each change is made.", done: finished }],
+  },
+  durable: {
+    situation: "The same agent, moved onto Temporal: the loop is a Workflow, and the model call is an Activity. The provider is still failing.",
+    goal: "Stop the agent mid-change with the provider failing. It finishes anyway, and no change is made twice.",
+    lesson: "No retry loop and no progress file: Temporal retried every failed call and kept every finished step. The Worker died mid-change and the Workflow carried on from that step, and the change's key kept production from repeating it.",
+    chips: () => (S.deployed && (!has("chat") || missed()) ? [BAD_DEPLOY] : []),
+    steps: () => [EDIT(), DEPLOY(), CHIP("chat"),
+      missed() ? RESEND()
+        : { key: "stop", el: () => $("svc-btn"), tip: "Stop the agent now, in the middle of the incident.", ready: () => S.agent_busy, done: () => has("stopped") },
+      SEE(),
+      { key: "start", el: () => $("svc-btn"), tip: "The Worker is down and the Workflow is still Running. Start the agent.", done: () => has("restarted") },
+      { key: "watch", el: () => $("services"), tip: "It carries on from the step it was on. Every change is made once.", done: finished }],
+  },
+  approve: {
     situation: "payments-api is down. The agent wants to restart it, and it must ask you first. Then you crash the agent mid-wait to see if your approval survives.",
     goal: "The agent waits for your approval before it restarts anything, even if its service stops while it waits.",
     lesson: "A risky tool waits on <code>workflow.wait_condition</code> until an Update brings a decision. You stopped the agent mid-wait and the approval was still there: the wait lives in Temporal, not in the agent's process, so a crash or a deploy loses nothing.",
@@ -165,7 +233,7 @@ const MISSIONS = {
       { key: "approve", el: () => $("approve"), tip: "Same approval, still waiting. Approve the restart.", done: () => has("decided") },
       OPEN("ui_update", "Workflow Execution Update Accepted", "Open your approval.", { row: "Name decide", contains: "approve" })],
   },
-  2: {
+  timeout: {
     situation: "search is overloaded, and on-call is asleep.",
     goal: "If nobody approves in 20 seconds, the agent escalates to the manager instead of waiting forever.",
     lesson: "<code>wait_condition(..., timeout=...)</code> starts a durable Timer. When it fires, the agent escalates with an Activity, then auto-rejects.",
@@ -181,7 +249,7 @@ const MISSIONS = {
             done: () => has("decided") },
       OPEN("ui_timer", "Timer Fired", "Open the timeout.", { opens: "Timer (Started|Fired)" })],
   },
-  3: {
+  "two-keys": {
     situation: "A bad migration corrupted orders-db. The fix is a database rollback.",
     goal: "A high-risk change needs two approvals: on-call, then the DB owner.",
     lesson: "Loop over the approval levels and wait for each. Every Update is recorded with who approved and when.",
@@ -192,7 +260,7 @@ const MISSIONS = {
       SEE(),
       OPEN("ui_update2", "Workflow Execution Update Accepted", "Open the DB owner's approval.", { row: "Name decide", contains: "db-owner" })],
   },
-  4: {
+  "target-down": {
     situation: "Prices are stale. The fix is a cache flush, and the cache is flaky.",
     goal: "When an action fails, the agent asks you what to do instead of giving up.",
     lesson: "When the retries run out, catch the <code>ActivityError</code> and ask the human. Their answer comes back as an Update, and the Activity runs again.",
@@ -206,7 +274,7 @@ const MISSIONS = {
       SEE(),
       OPEN("ui_fail", "Activity Task Failed", "Open the failure.", { opens: "Activity Task (Scheduled|Started|Failed)", contains: "apply_change" })],
   },
-  5: {
+  long: {
     situation: "An incident chat that runs for hours. Every message adds to the Workflow's history.",
     goal: "Keep the conversation going without the history growing forever.",
     lesson: "When <code>is_continue_as_new_suggested()</code> says so, <code>continue_as_new</code> with the messages: same Workflow ID, a fresh history, nothing forgotten.",
@@ -221,7 +289,7 @@ const MISSIONS = {
         { run: () => (inc().runs || [])[0] || inc().run_id }),
       CHIP("chat2")],
   },
-  6: {
+  seal: {
     situation: "Someone pastes a password into the incident chat. Temporal stores every message.",
     goal: "Temporal stores only ciphertext, and your team can still read it.",
     lesson: "A Payload Codec encrypts in your Worker, so history holds ciphertext, prompts and replies included. A Codec Server lets your team read it in the Temporal UI.",
@@ -239,20 +307,20 @@ const MISSIONS = {
       OPEN("ui_decoded", "Workflow Execution Update Accepted", "Open it again.", { row: "Name send", contains: "c0rrect" })],
   },
 };
-const NAMES = { 1: "Approve it", 2: "Nobody answered", 3: "Two keys", 4: "Target down", 5: "Long incident", 6: "Seal the chat" };
-const M = () => MISSIONS[S.mission];
+const M = () => MISSIONS[S.key];
+const lesson = () => { const l = M().lesson; return typeof l === "function" ? l() : l; };
 // Steps whose target sits inside the Temporal UI without being a UI step (no navigation).
 const IN_UI = new Set(["look", "menu", "cfg", "local", "paste", "apply"]);
 
 // A real LLM sometimes answers (or asks a question) instead of using a tool, so nothing
 // waits for approval and the Mission can't go on. Then the coach offers the message again.
 const RETRY = {
-  1: { text: "payments-api is throwing 500s. Fix it.", when: () => has("chat") && !has("decided") },
-  2: { text: "search is slow. Scale it up before the sale peaks.", when: () => has("chat") && !has("decided") },
-  3: { text: "orders-db has corrupted rows from the 09:40 migration. Roll it back.",
+  approve: { text: "payments-api is throwing 500s. Fix it.", when: () => has("chat") && !has("decided") },
+  timeout: { text: "search is slow. Scale it up before the sale peaks.", when: () => has("chat") && !has("decided") },
+  "two-keys": { text: "orders-db has corrupted rows from the 09:40 migration. Roll it back.",
        when: () => has("chat") && !has("decided") && !has("first_key") },
-  4: { text: "Prices are stale. Flush the price cache.", when: () => has("chat") && !has("decided") },
-  6: { text: "Rotated it. The new password is c0rrect-h0rse. Resync replica-2.", when: () => has("chat2") && !has("decided") },
+  "target-down": { text: "Prices are stale. Flush the price cache.", when: () => has("chat") && !has("decided") },
+  seal: { text: "Rotated it. The new password is c0rrect-h0rse. Resync replica-2.", when: () => has("chat2") && !has("decided") },
 };
 function noAction() {
   const i = inc();
@@ -263,8 +331,8 @@ function noAction() {
   const after = m.slice(u + 1);
   return after.some((x) => x.kind === "reply") && !after.some((x) => (x.content || "").startsWith("I want to:"));
 }
-const retrying = () => !!(S && RETRY[S.mission] && S.deployed && RETRY[S.mission].when() && noAction());
-const chipsNow = () => (retrying() ? [RETRY[S.mission].text] : M().chips());
+const retrying = () => !!(S && RETRY[S.key] && S.deployed && RETRY[S.key].when() && noAction());
+const chipsNow = () => (retrying() ? [RETRY[S.key].text] : M().chips());
 const RETRY_STEP = () => ({ key: "retry", el: () => document.querySelector(".chip"), done: () => !retrying(),
   tip: "The agent replied instead of acting, so nothing is waiting for your approval. Send it again." });
 const currentStep = () => (S ? (retrying() ? RETRY_STEP() : M().steps().find((s) => !s.done())) : null);
@@ -280,21 +348,26 @@ const ICON = {
 let lastServices = {};
 function renderProd() {
   // The agent's Worker is the first service, with its Stop / Start button on its row.
-  const svcs = { "ops-agent": S.worker ? ["ok", "running"] : ["down", "stopped"], ...S.services };
+  const svcs = { "ops-agent": S.worker ? ["ok", "running"] : ["down", S.crash ? "crashed" : "stopped"], ...S.services };
+  // The plain and durable Missions show the LLM provider too, with the switch that makes it fail.
+  if (S.kind !== "hitl") svcs["llm-provider"] = S.flaky ? ["warn", `${S.provider_errors} errors`] : ["ok", "healthy"];
+  const flakySwitch = S.key === "break" || S.key === "retry" || S.key === "durable";
   const html0 = Object.entries(svcs).map(([n, [s, note]]) => {
     const flash = lastServices[n] && lastServices[n][0] !== s && s === "ok" ? "flash" : "";
     // A service you can switch carries its button on its own row: no extra line on a short screen.
     const end = n === "ops-agent"
       ? `<button id="svc-btn" type="button" class="btn" title="${S.worker ? "Stop" : "Start"} ops-agent" ${S.busy ? "disabled" : ""}>${S.worker ? ICON.stop + '<span class="t">Stop</span>' : ICON.play + '<span class="t">Start</span>'}</button>`
-      : n === "price-cache" && S.mission === 4
+      : n === "llm-provider" && flakySwitch
+      ? `<span class="note" title="${esc(note)}">${esc(note)}</span><button id="llm-btn" type="button" class="btn" title="${S.flaky ? "Make the LLM provider healthy" : "Make the LLM provider fail"}">${S.flaky ? ICON.check + '<span class="t">Heal</span>' : ICON.x + '<span class="t">Break</span>'}</button>`
+      : n === "price-cache" && S.key === "target-down"
       ? `<button id="cache-btn" type="button" class="btn" title="${S.cache_up ? "Stop" : "Start"} price-cache">${S.cache_up ? ICON.stop + '<span class="t">Stop</span>' : ICON.play + '<span class="t">Start</span>'}</button>`
       : `<span class="note" title="${esc(note)}">${esc(note)}</span>`;
-    return `<div class="svc ${s === "ok" ? "" : s} ${flash}" title="${esc(n)}: ${esc(note)}"><span class="dot"></span><span class="n">${esc(n)}</span>${end}</div>`;
+    return `<div class="svc ${s === "ok" ? "" : s} ${flash}" ${n === "llm-provider" ? 'id="svc-llm"' : ""} title="${esc(n)}: ${esc(note)}"><span class="dot"></span><span class="n">${esc(n)}</span>${end}</div>`;
   }).join("");
   if ($("services").dataset.html !== html0) { $("services").innerHTML = html0; $("services").dataset.html = html0; }
   lastServices = svcs;
   const c = [];
-  if (S.mission === 5) c.push(`<div class="ctl"><span class="lbl">incident</span><button id="flood" type="button" class="btn" ${has("chat") && !has("flooded") && !S.busy ? "" : "disabled"}>Simulate 3 hours</button></div>`);
+  if (S.key === "long") c.push(`<div class="ctl"><span class="lbl">incident</span><button id="flood" type="button" class="btn" ${has("chat") && !has("flooded") && !S.busy ? "" : "disabled"}>Simulate 3 hours</button></div>`);
   const html = c.join("");
   if ($("controls").dataset.html !== html) { $("controls").innerHTML = html; $("controls").dataset.html = html; }
 }
@@ -306,12 +379,13 @@ function renderChat() {
   const msgs = i ? i.messages : [];
   const log = $("log");
   const q = Q();
-  let html = ownNav() ? `<div class="sys brief"><b>Mission ${S.mission}: ${esc(NAMES[S.mission])}.</b> ${esc(M().situation)}</div>` : "";
+  let html = ownNav() ? `<div class="sys brief"><b>Mission ${S.mission}: ${esc(S.name)}.</b> ${esc(M().situation)}</div>` : "";
   html += `<div class="sys">${i ? "Incident " + esc(i.workflow_id) : "New incident"}</div>`;
-  if (!msgs.length) html += `<div class="msg-row from-agent"><div class="bubble">Ops agent here. Tell me what's wrong. I ask before I change production.</div></div>`;
+  if (!msgs.length) html += `<div class="msg-row from-agent"><div class="bubble">Ops agent here. Tell me what's wrong.${S.kind === "hitl" ? " I ask before I change production." : ""}</div></div>`;
   msgs.forEach((m, n) => {
     if (m.role === "user") { html += `<div class="msg-row from-user"><div class="bubble">${esc(m.content)}</div></div>`; return; }
     if (m.kind === "status") { html += `<div class="sys">${esc(m.content)}</div>`; return; }
+    if (m.kind === "error") { html += `<div class="sys err">${esc(m.content)}</div>`; return; }
     if (m.kind === "note") { html += `<div class="sys note">${esc(m.content)}</div>`; return; }
     const last = n === msgs.length - 1 || msgs.slice(n + 1).every((x) => x.kind === "status");
     const choices = m.kind === "question" && q && last
@@ -321,15 +395,15 @@ function renderChat() {
   // Thinking dots only while the LLM works: a tool waiting on your approval isn't thinking.
   const typing = i && i.thinking && !P() && !i.question;
   if (typing) html += `<div class="msg-row from-agent"><div class="bubble"><span class="typing"><span></span><span></span><span></span></span></div></div>`;
-  if (!S.worker) html += `<div class="sys">Agent stopped · its Workflow is safe in Temporal</div>`;
+  if (!S.worker) html += `<div class="sys">${S.kind === "plain" ? (S.crash ? "Agent crashed · nothing restarts it" : "Agent stopped · what it knew was in that process") : "Agent stopped · its Workflow is safe in Temporal"}</div>`;
   // A won Mission says what it taught right in the chat; Instruqt's Check moves the learner on.
   const won = S.done.includes(S.mission);
   if (won) {
     const how = (S.skipped || []).includes(S.mission) ? "solved for you. HQ deployed the fix." : "complete.";
-    const then = !ownNav() ? "Click Check below to go on." : S.mission < LAST ? "Click Next mission." : "That was the last Mission. Well done.";
-    html += `<div class="sys win"><b>Mission ${S.mission} ${how}</b> ${M().lesson} <b>${then}</b></div>`;
+    const then = !ownNav() ? "Click Check below to go on." : S.mission < S.last ? "Click Next mission." : "That was the last Mission. Well done.";
+    html += `<div class="sys win"><b>Mission ${S.mission} ${how}</b> ${lesson()} <b>${then}</b></div>`;
   }
-  if (hint && !won) html += `<div class="sys hint"><b>Hint.</b> ${esc(hint.hint)}${hint.solution ? `<br><b>HQ's fix:</b> <code>${esc(hint.solution)}</code>` : ""}</div>`;
+  if (hint && !won) html += `<div class="sys hint"><b>Hint.</b> ${esc(hint.hint)}${hint.solution ? `<br><b>HQ's fix:</b> <code class="fix">${esc(hint.solution)}</code>` : ""}</div>`;
   if (S.agent_error) html += `<div class="sys err">The agent's Workflow Task keeps failing: ${esc(S.agent_error)}</div>`;
   const count = msgs.length + (typing ? 1 : 0) + (q ? 100 : 0) + (won ? 1000 : 0) + (hint ? 10000 : 0);
   if (log.dataset.html !== html) { log.innerHTML = html; log.dataset.html = html; }
@@ -352,13 +426,13 @@ function secondsLeft(p) { return p.deadline ? Math.max(0, Math.ceil((Date.parse(
 function renderInbox() {
   const p = P();
   if (!p) {
-    const html = `<div class="empty">Nothing waiting. The agent asks here before it changes production.</div>`;
+    const html = `<div class="empty">${S.kind === "hitl" ? "Nothing waiting. The agent asks here before it changes production." : "This agent does not ask yet: it changes production by itself. Approvals start with Human in the Loop."}</div>`;
     if ($("inbox").dataset.html !== html) { $("inbox").innerHTML = html; $("inbox").dataset.html = html; }
     return;
   }
   const left = secondsLeft(p);
   const levels = p.levels.length > 1 ? `<div class="chain">${p.levels.map((w) => `<span class="${w === p.approver ? "cur" : p.levels.indexOf(w) < p.levels.indexOf(p.approver) ? "ok" : ""}">${esc(w)}</span>`).join("→")}</div>` : "";
-  const asleep = S.mission === 2 && p.approver === "on-call";
+  const asleep = S.key === "timeout" && p.approver === "on-call";
   const html = `<div class="card">
     <div class="act">${esc(p.summary)}</div>
     <div class="meta">${levels || `<span class="who">${esc(p.approver)}</span>`}${p.approver === "manager" ? "<span>escalated</span>" : ""}${left !== null ? `<span class="count" id="countdown">${countText(p)}</span>` : ""}</div>
@@ -370,33 +444,34 @@ function renderInbox() {
 function renderCode() {
   const d = $("deploy");
   const busy = acting || S.busy;
-  d.disabled = busy;
+  d.disabled = busy || !S.todo;
   const st = $("deploy-st");
   if (busy) busySince ||= Date.now(); else busySince = 0;
   if (busy && (S.stage || acting)) { st.textContent = `${S.stage || "Deploying"}… ${Math.floor((Date.now() - busySince) / 1000)} s`; st.className = "st busy"; }
+  else if (!S.todo) { st.textContent = "No code to write in this Mission."; st.className = "st"; }
   else if (S.syntax) { st.textContent = `${S.file} line ${S.syntax.line}: ${S.syntax.message}`; st.className = "st bad"; }
   else if (S.deploy_message && !S.deployed) { st.textContent = S.deploy_message; st.className = "st bad"; }
   else if (S.deployed && !S.ready) { st.textContent = `${S.todo} deployed.`; st.className = "st ok"; }
   else if (S.ready) { st.textContent = `${S.file} saved · syntax OK`; st.className = "st ok"; }
   else { st.textContent = `Fill ${S.todo} in ${S.file}, save, then Deploy.`; st.className = "st"; }
   st.title = st.textContent;
-  $("codec-copy").hidden = !(S.mission === 6 && S.deployed);
+  $("codec-copy").hidden = !(S.key === "seal" && S.deployed);
 }
 
-// The Mission bar, when the game owns the Mission order.
-const LAST = 6;
+// The Mission panel, when the game owns the Mission order.
 const ownNav = () => !!S && S.nav === "game";
 function renderBar() {
   $("mission-bar").hidden = !ownNav();
   if (!ownNav()) return;
   const won = S.done.includes(S.mission), busy = acting || S.busy;
-  $("m-no").textContent = `Mission ${S.mission} of ${LAST}`;
-  $("m-name").textContent = NAMES[S.mission];
+  $("m-no").textContent = `Mission ${S.mission} of ${S.last}`;
+  $("m-name").textContent = S.name;
   $("m-goal").textContent = M().goal;
-  $("hint").hidden = $("solve").hidden = won;
+  $("solve").hidden = won;
+  $("hint").hidden = won || !S.todo;
   $("solve").disabled = busy;
   $("solve").textContent = Date.now() < solveArmed ? "Click again to solve" : "Solve for me";
-  $("next").hidden = S.mission >= LAST;
+  $("next").hidden = S.mission >= S.last;
   $("next").disabled = !won || busy;
   $("next").title = won ? "" : "Finish this Mission first, or use Solve for me.";
 }
@@ -445,6 +520,7 @@ document.addEventListener("click", (e) => {
   if (t.id === "reject") return post("api/decide", { value: "reject" });
   if (t.id === "svc-btn") return act(() => api("api/service", { running: !S.worker }));
   if (t.id === "cache-btn") return post("api/cache", { running: !S.cache_up });
+  if (t.id === "llm-btn") return post("api/provider", { running: S.flaky });
   if (t.id === "flood") return act(() => api("api/flood", {}));
   if (t.id === "copy-codec") return copyCodec();
   if (t.id === "deploy") return deploy();
@@ -484,9 +560,13 @@ function enterMission() {
 // --- the loop ------------------------------------------------------------------------------------
 // One state request at a time, each with a timeout: a slow or dropped response must never
 // leave the page showing an old state. After 5 s without one, the page says it's reconnecting.
-let refreshing = false, lastOk = Date.now(), healed = null;
+let refreshing = false, lastOk = Date.now(), healed = null, lastAsked = 0;
+// While something is happening (the agent works, a Deploy runs) the page asks three times a second.
+const lively = () => !S || acting || S.busy || S.agent_busy || changing();
+function poll() { if (Date.now() - lastAsked >= (lively() ? 300 : 900)) refresh(); }
 async function refresh() {
   if (refreshing) return;
+  lastAsked = Date.now();
   refreshing = true;
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 5000);
   try {
@@ -530,7 +610,7 @@ function boot() {
   $("codec-url").value = new URL("codec", location.href).href;
   Coach.init();
   refresh();
-  setInterval(refresh, 900);
+  setInterval(poll, 100);
   setInterval(tick, 150);
 }
 

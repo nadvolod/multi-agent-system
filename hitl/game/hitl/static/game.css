@@ -194,3 +194,6 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   .ctl { flex-wrap: wrap; }
   .ctl .btn { flex: 1 0 100%; justify-content: center; }
 }
+
+/* HQ's fix can be several lines of code. */
+.sys.hint code.fix { display: block; white-space: pre; overflow-x: auto; margin-top: 4px; text-align: left; }

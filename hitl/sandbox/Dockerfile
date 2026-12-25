@@ -65,7 +65,7 @@ RUN uv sync --frozen \
 
 WORKDIR ${WORKSHOP}/exercise
 RUN uv sync --frozen \
-    && uv run --frozen python -c "import activities, codec, model, shared, worker, workflow"
+    && uv run --frozen python -c "import activities, agent, codec, durable, llm, model, production, service, shared, worker, workflow"
 
 WORKDIR /opt/hitl
 RUN uv sync --frozen \

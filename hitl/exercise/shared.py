@@ -14,6 +14,8 @@ class Change:
     summary: str            # what a human reads: "Restart payments-api"
     blast_radius: str = "low"   # "high" needs two approvals
     args: dict = field(default_factory=dict)
+    # Names this change, so production can tell a repeat from a new one. "" means no key.
+    key: str = ""
 
 
 @dataclass
