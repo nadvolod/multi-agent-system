@@ -14,6 +14,8 @@
 	},
 	// Runs on every start, also after a stopped codespace resumes: nothing in the image starts by itself.
 	"postStartCommand": "bash .devcontainer/start-lab.sh",
+	// When the editor attaches: print Mission Control's address and open it in a browser tab.
+	"postAttachCommand": "bash .devcontainer/open-lab.sh",
 	// 8080 is Caddy: the game on /, VS Code on /code, the Temporal UI on /ui. Forwarded ports
 	// are private to the learner's GitHub account by default, which matters because VS Code
 	// there runs with no password.
@@ -21,7 +23,7 @@
 	"portsAttributes": {
 		"8080": {
 			"label": "Mission Control",
-			"onAutoForward": "openBrowser"
+			"onAutoForward": "notify"
 		}
 	},
 	// The game, VS Code, Temporal and its UI also listen inside the container; the learner needs only 8080.
