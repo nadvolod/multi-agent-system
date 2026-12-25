@@ -18,15 +18,6 @@
 <!-- One screen inside Instruqt 2.0: the Mission's instructions and its Check live in
      Instruqt's own row under this page. Left: the ops agent, then Production and
      Approvals. Right: VS Code (code-server under /code) and the Temporal UI (/ui). -->
-<!-- Outside Instruqt (HITL_NAV=game) the page moves the learner on itself: this bar. -->
-<header id="mission-bar" hidden>
-  <span class="m-no" id="m-no"></span>
-  <span class="m-name" id="m-name"></span>
-  <span class="m-goal" id="m-goal"></span>
-  <button class="btn ghost" id="hint" type="button">Hint</button>
-  <button class="btn ghost" id="solve" type="button">Solve for me</button>
-  <button class="btn" id="next" type="button">Next mission</button>
-</header>
 <main id="split">
   <section id="app">
     <div class="zone agent" aria-label="Ops agent">
@@ -48,6 +39,17 @@
     </div>
 
     <div class="side">
+      <!-- Outside Instruqt (HITL_NAV=game) the page moves the learner on itself: this panel. -->
+      <div class="zone mission" id="mission-bar" aria-label="Mission" hidden>
+        <div class="m-no" id="m-no"></div>
+        <div class="m-name" id="m-name"></div>
+        <div class="m-goal" id="m-goal"></div>
+        <div class="m-btns">
+          <button class="btn ghost" id="hint" type="button">Hint</button>
+          <button class="btn ghost" id="solve" type="button">Solve for me</button>
+          <button class="btn" id="next" type="button">Next mission</button>
+        </div>
+      </div>
       <div class="zone system" aria-label="Production">
         <div class="zone-head">
           <span class="zone-name"><span class="swatch"></span>Production</span>

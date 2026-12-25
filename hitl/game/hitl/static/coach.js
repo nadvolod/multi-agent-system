@@ -54,14 +54,11 @@ const Coach = (() => {
       right: [r.right + gap, r.top + r.height / 2 - th / 2], left: [r.left - gap - tw, r.top + r.height / 2 - th / 2],
       bottom: [r.left + r.width / 2 - tw / 2, r.bottom + gap], top: [r.left + r.width / 2 - tw / 2, r.top - gap - th],
     };
-    // Never over the Mission bar (shown outside Instruqt): its buttons must stay readable.
-    const bar = document.getElementById("mission-bar");
-    const top0 = (bar && !bar.hidden ? bar.getBoundingClientRect().bottom : 0) + 6;
-    const fits = ([x, y]) => x >= 6 && y >= top0 && x + tw <= W - 6 && y + th <= H - 6;
+    const fits = ([x, y]) => x >= 6 && y >= 6 && x + tw <= W - 6 && y + th <= H - 6;
     const order = r.width > W * 0.3 ? ["top", "bottom", "right", "left"] : ["right", "left", "bottom", "top"];
     const side = order.find((s) => fits(at[s])) || "bottom";
     let [x, y] = at[side];
-    x = Math.min(Math.max(6, x), W - tw - 6); y = Math.min(Math.max(top0, y), H - th - 6);
+    x = Math.min(Math.max(6, x), W - tw - 6); y = Math.min(Math.max(6, y), H - th - 6);
     tip.className = `coach-tip ${side}${tip.classList.contains("pop") ? " pop" : ""}`;
     Object.assign(tip.style, { left: x + "px", top: y + "px" });
   }

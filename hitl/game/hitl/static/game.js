@@ -6,7 +6,7 @@
 // server keeps (S.flags, S.deployed, the agent's view), so a reload resumes.
 //
 // Who owns the Mission order depends on where the game runs (S.nav):
-//  - "game" (Codespaces, any dev container): the page's Mission bar. A Mission completes
+//  - "game" (Codespaces, any dev container): the page's Mission panel, above Production. A Mission completes
 //    by itself when its last step is done; Next mission moves on, Hint and Solve for me help.
 //  - otherwise Instruqt: each Mission is its own Instruqt page, whose setup script loads
 //    the Mission (POST /api/mission) and whose Check and Solve for me move the learner on.
@@ -326,7 +326,7 @@ function renderChat() {
   const won = S.done.includes(S.mission);
   if (won) {
     const how = (S.skipped || []).includes(S.mission) ? "solved for you. HQ deployed the fix." : "complete.";
-    const then = !ownNav() ? "Click Check below to go on." : S.mission < LAST ? "Click Next mission, at the top." : "That was the last Mission. Well done.";
+    const then = !ownNav() ? "Click Check below to go on." : S.mission < LAST ? "Click Next mission." : "That was the last Mission. Well done.";
     html += `<div class="sys win"><b>Mission ${S.mission} ${how}</b> ${M().lesson} <b>${then}</b></div>`;
   }
   if (hint && !won) html += `<div class="sys hint"><b>Hint.</b> ${esc(hint.hint)}${hint.solution ? `<br><b>HQ's fix:</b> <code>${esc(hint.solution)}</code>` : ""}</div>`;
@@ -392,7 +392,7 @@ function renderBar() {
   const won = S.done.includes(S.mission), busy = acting || S.busy;
   $("m-no").textContent = `Mission ${S.mission} of ${LAST}`;
   $("m-name").textContent = NAMES[S.mission];
-  $("m-goal").textContent = $("m-goal").title = M().goal;
+  $("m-goal").textContent = M().goal;
   $("hint").hidden = $("solve").hidden = won;
   $("solve").disabled = busy;
   $("solve").textContent = Date.now() < solveArmed ? "Click again to solve" : "Solve for me";
