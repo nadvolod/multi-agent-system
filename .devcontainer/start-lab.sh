@@ -36,8 +36,13 @@ else
 fi
 
 # --- start everything --------------------------------------------------------------------
-start-dev-server || true
-start-code || true
-start-hitl || exit 1
-start-proxy || exit 1
+# In a session of their own: Codespaces runs this script in a terminal it closes when the
+# script ends, and that hangup stops the Temporal dev server and VS Code (nohup is not
+# enough for them).
+setsid --wait bash -c '
+    start-dev-server || true
+    start-code || true
+    start-hitl || exit 1
+    start-proxy || exit 1
+' < /dev/null || exit 1
 echo "==> Mission Control is up on port 8080."
