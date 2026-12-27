@@ -1,48 +1,46 @@
-# Human in the Loop AI Agents (Python)
+# The Lab: durable AI agents with a human in the loop (Python)
 
-**Level:** Advanced. Requires Temporal Essentials; the AI agents Workshop
-(`temporal-ai-agents-python-v4`) is recommended, not required.
-**Duration:** about 30 minutes, lab only: six Missions of five minutes or less.
-**Track:** `temporal-human-in-the-loop-python` (not yet pushed) ·
-**Deck:** none yet
+**Level:** Advanced. Requires Temporal Essentials.
+**Duration:** about 90 minutes: eleven Missions, played in order on one screen.
+**Runs in:** GitHub Codespaces (`.devcontainer/`). Instruqt is the fallback and runs
+only Missions 6 to 11.
 
-One game screen ([ADR 0003](../../docs/adr/0003-a-track-can-be-one-game-view.md)).
-An AI ops agent, built with the OpenAI Agents SDK on Temporal, works production
-incidents. The learner is the human in the loop: every change to production
-needs their yes. Each Mission adds one Temporal pattern to the agent's code.
-
-| Mission | The learner | TODO | Temporal |
-|---|---|---|---|
-| 1 Approve it | asks for a restart, stops and starts the agent mid-wait, approves | 1 `wait_condition` until the `decide` Update | Workflow Execution Update Accepted |
-| 2 Nobody answered | waits out a 20 s approval, approves as the manager | 2 `APPROVAL_TIMEOUT` | Timer Fired, then the `page_manager` Activity |
-| 3 Two keys | approves a rollback as on-call, then as the DB owner | 3 approval levels by blast radius | two Updates, two approvers |
-| 4 Target down | takes the cache offline, approves a flush, fixes the cache, says retry | 4 `ask` the human on `ActivityError` | Activity Task Failed after 3 attempts |
-| 5 Long incident | opens an incident log, simulates three hours | 5 `continue_as_new` with the messages | Workflow Execution Continued As New |
-| 6 Seal the chat | pastes a password, seals the chat, connects the Codec Server | 6 `payload_codec=EncryptionCodec()` | `binary/encrypted`, then readable through `/codec` |
-
-## Missions 1 to 5: the plain agent (Codespaces only)
-
-In a codespace the Lab opens with five Missions before the six above, which then show as
-Missions 6 to 11. They use the same screen and the same Production.
+An AI ops agent works production incidents. The learner builds it in plain Python,
+breaks it, patches it by hand, then runs it on Temporal and becomes the human in its
+loop: every change to production needs their yes.
 
 | Mission | The learner | TODO | What it shows |
 |---|---|---|---|
-| 1 Build | writes the agent's step, asks it to fix a bad deploy | 1 `step` in `agent.py` | an agent is a loop around a model |
+| 1 Build | writes the agent's step, asks it to fix a bad deploy | `step` in `agent.py` | an agent is a loop around a model |
 | 2 Break | stops the agent mid-incident, makes the LLM provider flaky | none | a crash loses its memory, one 429 kills it |
-| 3 Retry | writes a retry with backoff | 3 `ask_model` in `agent.py` | the agent survives 429s, 503s and timeouts |
-| 4 Resume | writes a progress file, stops the agent mid-change, starts it | 4 `checkpoint` and `restore` | it resumes, but someone must start it and one change runs twice |
-| 5 Durable | runs the change as an Activity, stops the Worker mid-incident | 5 `run_tool` in `durable.py` | Temporal retries and resumes; the change's key stops a repeat |
+| 3 Retry | writes a retry with backoff | `ask_model` in `agent.py` | the agent survives 429s, 503s and timeouts |
+| 4 Resume | writes a progress file, stops the agent mid-change, starts it | `checkpoint` and `restore` in `agent.py` | it resumes, but someone must start it and one change runs twice |
+| 5 Durable | runs the change as an Activity, stops the Worker mid-incident | `run_tool` in `durable.py` | Temporal retries and resumes; the change's key stops a repeat |
+| 6 Approve it | asks for a restart, stops and starts the agent mid-wait, approves | `wait_condition` until the `decide` Update | Workflow Execution Update Accepted |
+| 7 Nobody answered | waits out a 20 s approval, approves as the manager | `APPROVAL_TIMEOUT` | Timer Fired, then the `page_manager` Activity |
+| 8 Two keys | approves a rollback as on-call, then as the DB owner | approval levels by blast radius | two Updates, two approvers |
+| 9 Target down | takes the cache offline, approves a flush, fixes the cache, says retry | `ask` the human on `ActivityError` | Activity Task Failed after 3 attempts |
+| 10 Long incident | opens an incident log, simulates three hours | `continue_as_new` with the messages | Workflow Execution Continued As New |
+| 11 Seal the chat | pastes a password, seals the chat, connects the Codec Server | `payload_codec=EncryptionCodec()` | `binary/encrypted`, then readable through `/codec` |
+
+Missions 1 to 4 use the plain agent, Mission 5 the durable agent, and Missions 6 to 11
+the Human in the Loop agent (`workflow.py`, `codec.py`).
 
 - **The plain agent** (`agent.py`, with `llm.py`, `production.py` and `service.py`) is one
   process with no Temporal. Stop kills it, and what it knew goes with it.
-- **The LLM provider** is a pretend OpenAI-compatible endpoint the game serves under
-  `/api/llm`. It plays a model that knows the runbook, and the `llm-provider` switch in
-  Production makes it fail in a fixed order: 429, 503, ok, timeout, ok.
+- **The LLM provider** in Missions 1 to 5 is a pretend OpenAI-compatible endpoint the game
+  serves under `/api/llm`. It plays a model that knows the runbook, and the `llm-provider`
+  switch in Production makes it fail in a fixed order: 429, 503, ok, timeout, ok.
 - **Production** counts how often each change is made, so a repeated change shows.
 - **The durable agent** (`durable.py`) is the same loop as a Workflow on the same Worker.
+- **The Human in the Loop agent** is built with the OpenAI Agents SDK on Temporal.
 
-Instruqt runs only the six Human in the Loop Missions: `HITL_NAV=game` (set by
-`.devcontainer/start-lab.sh`) is what adds the first five.
+Two leftovers from when Human in the Loop was the whole Lab:
+
+- **TODO numbers.** In `workflow.py` and `codec.py` the TODOs of Missions 6 to 11 are still
+  labelled TODO 1 to 6, because the Instruqt fallback's instructions use those numbers.
+- **Instruqt.** It shows the same six Missions as Missions 1 to 6. `HITL_NAV=game`, set by
+  `.devcontainer/start-lab.sh`, is what turns on the full eleven.
 
 The screen is a split view: the app on the left, the real Temporal Web UI on
 the right, always visible.
@@ -72,8 +70,8 @@ learner's Worker, and an LLM.
   so in the HUD. Tests and the playthrough always use the scripted model.
 - **Approvals** are Updates (`decide`, `answer`). The agent waits with
   `workflow.wait_condition`, so stopping its Worker loses nothing.
-- **Mission 2's timeout** is a real 20 s Timer; a dev server can't skip time.
-- **Mission 5** sends incident log lines as `note` Updates (no LLM call). The
+- **Mission 7's timeout** is a real 20 s Timer; a dev server can't skip time.
+- **Mission 10** sends incident log lines as `note` Updates (no LLM call). The
   dev server starts with `limit.historyCount.suggestContinueAsNew=150`, so
   Temporal suggests continue-as-new within seconds.
 - **Production** is served by the game under `/api/production`. The agent's
@@ -82,7 +80,7 @@ learner's Worker, and an LLM.
 ## Layout
 
 ```
-exercise/, solution/   the agent: workflow.py (TODOs 1-5), codec.py (TODO 6), activities.py,
+exercise/, solution/   the agents: agent.py, durable.py, workflow.py, codec.py, activities.py,
                        model.py (scripted LLM), worker.py; tests/ gate each Mission
 game/
   hitl/engine.py       Missions, proof, patching, incidents (pure, unit-tested)
