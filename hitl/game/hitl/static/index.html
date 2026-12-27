@@ -23,10 +23,9 @@
     <!-- Outside Instruqt (HITL_NAV=game) the page moves the learner on itself: this panel. -->
     <div class="zone mission" id="mission-bar" aria-label="Mission" hidden>
       <div class="m-top">
-        <div class="m-no" id="m-no"></div>
+        <div class="m-name" id="m-name"></div>
         <div class="m-nums" id="m-nums" role="group" aria-label="Go to a Mission"></div>
       </div>
-      <div class="m-name" id="m-name"></div>
       <div class="m-goal" id="m-goal"></div>
       <div class="m-btns">
         <button class="btn" id="hint" type="button">Hint</button>
@@ -39,7 +38,6 @@
       <div class="zone system" aria-label="Production">
         <div class="zone-head">
           <span class="zone-name"><span class="swatch"></span>Production</span>
-          <span class="zone-sub">What the agent changes.</span>
         </div>
         <div class="services" id="services"></div>
         <div class="controls" id="controls"></div>
@@ -47,7 +45,6 @@
       <div class="zone you approvals" aria-label="Approvals">
         <div class="zone-head">
           <span class="zone-name"><span class="swatch"></span>Approvals</span>
-          <span class="zone-sub">You decide.</span>
         </div>
         <div id="inbox"></div>
       </div>
@@ -56,10 +53,9 @@
     <div class="zone agent" aria-label="Ops agent">
       <div class="zone-head">
         <span class="zone-name"><span class="swatch"></span>Ops agent</span>
-        <span class="zone-sub">The AI you chat with.</span>
         <span class="file" id="chat-id"></span>
       </div>
-      <div class="panel chat">
+      <div class="chat">
         <div class="log" id="log" aria-live="polite"></div>
         <div class="compose">
           <div class="chips" id="chips"></div>

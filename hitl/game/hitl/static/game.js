@@ -381,8 +381,7 @@ function renderChat() {
   const msgs = i ? i.messages : [];
   const log = $("log");
   const q = Q();
-  let html = ownNav() ? `<div class="sys brief"><b>Mission ${S.mission}: ${esc(S.name)}.</b> ${esc(M().situation)}</div>` : "";
-  html += `<div class="sys">${i ? "Incident " + esc(i.workflow_id) : "New incident"}</div>`;
+  let html = ownNav() ? `<div class="sys brief">${esc(M().situation)}</div>` : "";
   if (!msgs.length) html += `<div class="msg-row from-agent"><div class="bubble">Ops agent here. Tell me what's wrong.${S.kind === "hitl" ? " I ask before I change production." : ""}</div></div>`;
   msgs.forEach((m, n) => {
     if (m.role === "user") { html += `<div class="msg-row from-user"><div class="bubble">${esc(m.content)}</div></div>`; return; }
@@ -397,7 +396,7 @@ function renderChat() {
   // Thinking dots only while the LLM works: a tool waiting on your approval isn't thinking.
   const typing = i && i.thinking && !P() && !i.question;
   if (typing) html += `<div class="msg-row from-agent"><div class="bubble"><span class="typing"><span></span><span></span><span></span></span></div></div>`;
-  if (!S.worker) html += `<div class="sys">${S.kind === "plain" ? (S.crash ? "Agent crashed · nothing restarts it" : "Agent stopped · what it knew was in that process") : "Agent stopped · its Workflow is safe in Temporal"}</div>`;
+  if (!S.worker) html += `<div class="sys">${S.kind === "plain" ? (S.crash ? "The agent crashed. Nothing restarts it." : "The agent is stopped. What it knew was in that process.") : "The agent is stopped. Its Workflow is safe in Temporal."}</div>`;
   // A won Mission says what it taught right in the chat; Instruqt's Check moves the learner on.
   const won = S.done.includes(S.mission);
   if (won) {
@@ -428,7 +427,7 @@ function secondsLeft(p) { return p.deadline ? Math.max(0, Math.ceil((Date.parse(
 function renderInbox() {
   const p = P();
   if (!p) {
-    const html = `<div class="empty">${S.kind === "hitl" ? "Nothing waiting. The agent asks here before it changes production." : "This agent does not ask yet: it changes production by itself. Approvals start with Human in the Loop."}</div>`;
+    const html = `<div class="empty">${S.kind === "hitl" ? "Nothing is waiting." : `Approvals start in Mission ${S.names.indexOf("Approve it") + 1}.`}</div>`;
     if ($("inbox").dataset.html !== html) { $("inbox").innerHTML = html; $("inbox").dataset.html = html; }
     return;
   }
@@ -454,8 +453,8 @@ function renderCode() {
   else if (S.syntax) { st.textContent = `${S.file} line ${S.syntax.line}: ${S.syntax.message}`; st.className = "st bad"; }
   else if (S.deploy_message && !S.deployed) { st.textContent = S.deploy_message; st.className = "st bad"; }
   else if (S.deployed && !S.ready) { st.textContent = `${S.todo} deployed.`; st.className = "st ok"; }
-  else if (S.ready) { st.textContent = `${S.file} saved · syntax OK`; st.className = "st ok"; }
-  else { st.textContent = `Fill ${S.todo} in ${S.file}, save, then Deploy.`; st.className = "st"; }
+  else if (S.ready) { st.textContent = `${S.file} is saved. Deploy it.`; st.className = "st ok"; }
+  else { st.textContent = ""; st.className = "st"; }  // the coach mark says what to write
   st.title = st.textContent;
   $("codec-copy").hidden = !(S.key === "seal" && S.deployed);
 }
@@ -466,8 +465,7 @@ function renderBar() {
   $("mission-bar").hidden = !ownNav();
   if (!ownNav()) return;
   const won = S.done.includes(S.mission), busy = acting || S.busy;
-  $("m-no").textContent = `Mission ${S.mission} of ${S.last}`;
-  $("m-name").textContent = S.name;
+  $("m-name").textContent = `Mission ${S.mission}: ${S.name}`;
   $("m-goal").textContent = M().goal;
   const key = `${S.mission}|${S.done}|${S.last}|${busy}`;
   if (key !== numsKey) {
