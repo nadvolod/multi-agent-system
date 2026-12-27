@@ -1,7 +1,7 @@
-// Human in the Loop lab in GitHub Codespaces: the same Sandbox Image Instruqt runs,
-// one container per learner, Mission Control on port 8080.
+// The workshop's Lab in GitHub Codespaces: one container per learner from the Sandbox Image,
+// Mission Control on port 8080.
 {
-	"name": "Human in the Loop: Mission Control",
+	"name": "Mission Control: the workshop Lab",
 	// Tag 2026-12-25, pinned by digest: VS Code, Caddy and the coach extension are baked in,
 	// so a start downloads nothing. The Instruqt configs still pin the older image.
 	"image": "ghcr.io/nadvolod/hitl-python-sandbox@sha256:aacb1a84d732905e16a5444a095699698a9ebe44bbab02c5a3e8c4360725fd66",
