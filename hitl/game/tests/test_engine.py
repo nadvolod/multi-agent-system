@@ -134,3 +134,11 @@ def test_sealing_follows_the_mission_not_its_number(full):
     full.state.mission = 11
     full.record_deploy()
     assert full.sealed()
+
+
+def test_goto_in_the_full_lab_reaches_any_mission(full):
+    full.goto(7)
+    assert full.state.mission == 7 and full.mission.key == "timeout"
+    assert full.state.done == [1, 2, 3, 4, 5, 6]
+    full.goto(2)
+    assert full.state.mission == 2 and 2 in full.state.done

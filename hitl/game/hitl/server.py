@@ -811,6 +811,35 @@ class Lab:
         await self.right_agent()
         return {"ok": True, "mission": mission}
 
+    async def jump(self, mission: int) -> dict:
+        """The learner picked a Mission by its number. HQ writes the TODO of every earlier
+        Mission that isn't deployed, so the agent this Mission starts from works."""
+        if mission not in self.engine.missions:
+            raise ValueError(f"There is no Mission {mission}.")
+        if mission == self.engine.state.mission:
+            return {"ok": True, "mission": mission}
+        patched = False
+        for n in range(1, mission):
+            m = self.engine.missions[n]
+            if m.todo and not self.engine.deployed(n):
+                self.stage = f"HQ is writing {m.todo} in {m.file}"
+                code, out = await self.run("workshop-solve", str(EXERCISE), str(SOLUTION), m.file, m.todo)
+                if code != 0:
+                    raise RuntimeError(out.strip()[-300:])
+                patched = True
+        handle = self.handle()
+        if handle is not None:
+            with contextlib.suppress(Exception):
+                await handle.terminate("Incident closed")
+        self.engine.goto(mission)
+        self.enter()
+        if patched:
+            copy_source(EXERCISE, DEPLOYED)
+            await self.start_worker()
+        else:
+            await self.right_agent()
+        return {"ok": True, "mission": mission}
+
     async def solve(self) -> dict:
         """Instruqt's Solve for me: HQ patches and deploys this Mission's TODO, and the Mission
         counts as done. The page stays on this Mission; the learner's Check moves them on."""
@@ -902,6 +931,7 @@ async def state():
             "agent_busy": lab.agent_busy, "crash": lab.plain.crash,
             "flaky": lab.provider.flaky, "provider_errors": lab.provider.errors,
             "deploy_message": lab.deploy_message, "model": MODEL, "nav": NAV,
+            "names": [m.name for m in engine.missions.values()],
             # The sandbox's clock: countdowns use it, not the learner's possibly different one.
             "now": datetime.now(timezone.utc).isoformat(), "healed": lab.healed, "agent_error": lab.agent_error,
             **lab.code_state()}
@@ -962,6 +992,12 @@ async def mission(body: MissionBody):
     if body.mission not in MISSIONS:
         raise HTTPException(400, "No such Mission.")
     return await act(lab.goto, body.mission)
+
+
+@app.post("/api/jump")
+async def jump(body: MissionBody):
+    """A Mission's number box in the Mission panel."""
+    return await act(lab.jump, body.mission)
 
 
 @app.post("/api/solve")

@@ -32,6 +32,8 @@ let navigatedFor = null;   // the UI step the Temporal UI was last pointed at
 let lastStepKey = null;    // the coach step the right-hand tab last followed
 const sent = new Set();    // flags already posted
 let hint = null;           // HQ's hint for this Mission, once asked for
+let jumpArmed = [0, 0];    // a jump past unfinished Missions asks for a second click on the same number
+let numsKey = "";          // the Mission boxes are redrawn only when they change
 let solveArmed = 0;        // Solve for me asks for a second click within a few seconds
 
 async function api(path, body) {
@@ -467,6 +469,16 @@ function renderBar() {
   $("m-no").textContent = `Mission ${S.mission} of ${S.last}`;
   $("m-name").textContent = S.name;
   $("m-goal").textContent = M().goal;
+  const key = `${S.mission}|${S.done}|${S.last}|${busy}`;
+  if (key !== numsKey) {
+    numsKey = key;
+    $("m-nums").innerHTML = S.names.map((name, i) => {
+      const n = i + 1, done = S.done.includes(n) ? " done" : "", label = `Mission ${n}: ${esc(name)}${done ? " (complete)" : ""}`;
+      return n === S.mission
+        ? `<span class="here${done}" aria-current="step" title="${label}">${n}</span>`
+        : `<button type="button" class="btn${done}" data-go="${n}" title="Go to ${label}" aria-label="Go to ${label}"${busy ? " disabled" : ""}>${n}</button>`;
+    }).join("");
+  }
   $("solve").hidden = won;
   $("hint").hidden = won || !S.todo;
   $("solve").disabled = busy;
@@ -506,6 +518,17 @@ async function solve() {
   solveArmed = 0;
   await act(async () => { const r = await api("api/solve", {}); if (r && r.ok === false) toast(r.message); });
 }
+// A Mission's number box. Going past Missions that aren't finished has HQ write their TODOs.
+async function jump(n) {
+  const unfinished = S.names.map((_, i) => i + 1).filter((m) => m < n && !S.done.includes(m));
+  if (unfinished.length && !(jumpArmed[0] === n && Date.now() < jumpArmed[1])) {
+    jumpArmed = [n, Date.now() + 5000];
+    const which = unfinished.length === 1 ? `Mission ${unfinished[0]}` : `Missions ${unfinished[0]} to ${unfinished.at(-1)}`;
+    return toast(`${which} will be solved for you. Click ${n} again to go.`);
+  }
+  jumpArmed = [0, 0];
+  await act(async () => { const r = await api("api/jump", { mission: n }); if (r && r.ok === false) toast(r.message); });
+}
 async function next() {
   await act(async () => { const r = await api("api/next", {}); if (r && r.ok === false) toast(r.message); });
 }
@@ -524,6 +547,7 @@ document.addEventListener("click", (e) => {
   if (t.id === "flood") return act(() => api("api/flood", {}));
   if (t.id === "copy-codec") return copyCodec();
   if (t.id === "deploy") return deploy();
+  if (t.dataset.go) return jump(+t.dataset.go);
   if (t.id === "hint") return askHint();
   if (t.id === "solve") return solve();
   if (t.id === "next") return next();

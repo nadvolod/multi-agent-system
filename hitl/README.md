@@ -42,14 +42,16 @@ Two leftovers from when Human in the Loop was the whole Lab:
 - **Instruqt.** It shows the same six Missions as Missions 1 to 6. `HITL_NAV=game`, set by
   `.devcontainer/start-lab.sh`, is what turns on the full eleven.
 
-The screen is a split view: the app on the left, the real Temporal Web UI on
-the right, always visible.
+The screen is a split view: one column on the left, and on the right VS Code and the real
+Temporal Web UI as tabs.
 
-- **Production** (teal, across the top) shows the pretend system the agent
-  changes, including the agent's own service, and the **Control Panel**: Stop
-  Service / Start Service for the agent, plus the Mission's switch.
-- **Ops agent** (amber) is only the chat. **Approvals** and the **code** (rose)
-  are the learner's.
+- **Mission panel** (gold, top left) names the Mission and its goal, with Hint, Solve for me
+  and Next mission. Its numbered boxes go to any Mission; going past unfinished Missions
+  has HQ write their TODOs. Instruqt hides this panel and uses its own Check.
+- **Production** (teal) and **Approvals** (rose) sit side by side under it. Production shows
+  the pretend system the agent changes, including the agent's own service with Stop and
+  Start, plus the Mission's switch. Approvals are the learner's.
+- **Ops agent** (lime) is the chat, below them.
 - **Temporal** (indigo) is the standalone `ui-server`, served by the game from
   its own origin under `/ui`, so coach marks can point inside it.
 
