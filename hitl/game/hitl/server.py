@@ -148,19 +148,19 @@ class GameCodec(PayloadCodec):
 # --- production: the pretend system the agent changes --------------------------------
 
 def healthy() -> dict:
-    return {"payments-api": ["ok", "200 · 41 ms"], "search": ["ok", "p99 180 ms"],
+    return {"payments-api": ["ok", "41 ms"], "search": ["ok", "p99 180 ms"],
             "orders-db": ["ok", "lag 0.2 s"], "price-cache": ["ok", "hit 97%"]}
 
 
 # A bad deploy: three services broken at once, so fixing them takes the agent several steps.
-BAD_DEPLOY = {"payments-api": ["down", "HTTP 500 · 38%"], "search": ["warn", "p99 2.4 s"],
-              "price-cache": ["warn", "stale · 6 h old"]}
+BAD_DEPLOY = {"payments-api": ["down", "38% errors"], "search": ["warn", "p99 2.4 s"],
+              "price-cache": ["warn", "6 h stale"]}
 BROKEN = {
     "build": BAD_DEPLOY, "break": BAD_DEPLOY, "retry": BAD_DEPLOY, "resume": BAD_DEPLOY, "durable": BAD_DEPLOY,
-    "approve": {"payments-api": ["down", "HTTP 500 · 38%"]},
+    "approve": {"payments-api": ["down", "38% errors"]},
     "timeout": {"search": ["warn", "p99 2.4 s"]},
     "two-keys": {"orders-db": ["down", "bad rows 1,204"]},
-    "target-down": {"price-cache": ["warn", "stale · 6 h old"]},
+    "target-down": {"price-cache": ["warn", "6 h stale"]},
     "long": {"payments-api": ["warn", "checkout errors 4%"]},
     "seal": {"orders-db": ["warn", "replica-2 lag 41 s"]},
 }
@@ -171,10 +171,10 @@ FLAKY = {"retry", "durable"}
 DOING = {"restart": "Restart", "scale": "Scale", "rollback": "Roll back", "flush": "Flush", "resync": "Resync"}
 DID = {"restart": "restarted", "scale": "scaled", "rollback": "rolled back", "flush": "flushed", "resync": "resynced"}
 FIXED = {
-    "restart": ("payments-api", "200 · 44 ms", "payments-api restarted. Errors are back under 0.1%."),
-    "scale": ("search", "p99 190 ms · 12 replicas", "search runs 12 replicas. p99 is 190 ms."),
-    "rollback": ("orders-db", "lag 0.3 s · bad rows 0", "orders-db is back on the 06:00 snapshot. Bad rows: 0."),
-    "flush": ("price-cache", "hit 92% · fresh", "price-cache flushed. Prices are current."),
+    "restart": ("payments-api", "44 ms", "payments-api restarted. Errors are back under 0.1%."),
+    "scale": ("search", "p99 190 ms", "search runs 12 replicas. p99 is 190 ms."),
+    "rollback": ("orders-db", "lag 0.3 s", "orders-db is back on the 06:00 snapshot. Bad rows: 0."),
+    "flush": ("price-cache", "hit 92%", "price-cache flushed. Prices are current."),
     "resync": ("orders-db", "lag 0.2 s", "replica-2 is back in sync."),
 }
 
@@ -655,7 +655,7 @@ class Lab:
         start = (await handle.query("view"))["run_id"]
         for i in range(120):
             hour, minute = 9 + (i * 3) // 60, (i * 3) % 60
-            await handle.execute_update("note", f"{hour:02d}:{minute:02d} · {LOG[i % len(LOG)]}")
+            await handle.execute_update("note", f"{hour:02d}:{minute:02d} {LOG[i % len(LOG)]}")
             if i % 5 == 4 and (await handle.query("view"))["run_id"] != start:
                 break
         self.engine.flag("flooded")
@@ -811,6 +811,35 @@ class Lab:
         await self.right_agent()
         return {"ok": True, "mission": mission}
 
+    async def jump(self, mission: int) -> dict:
+        """The learner picked a Mission by its number. HQ writes the TODO of every earlier
+        Mission that isn't deployed, so the agent this Mission starts from works."""
+        if mission not in self.engine.missions:
+            raise ValueError(f"There is no Mission {mission}.")
+        if mission == self.engine.state.mission:
+            return {"ok": True, "mission": mission}
+        patched = False
+        for n in range(1, mission):
+            m = self.engine.missions[n]
+            if m.todo and not self.engine.deployed(n):
+                self.stage = f"HQ is writing {m.todo} in {m.file}"
+                code, out = await self.run("workshop-solve", str(EXERCISE), str(SOLUTION), m.file, m.todo)
+                if code != 0:
+                    raise RuntimeError(out.strip()[-300:])
+                patched = True
+        handle = self.handle()
+        if handle is not None:
+            with contextlib.suppress(Exception):
+                await handle.terminate("Incident closed")
+        self.engine.goto(mission)
+        self.enter()
+        if patched:
+            copy_source(EXERCISE, DEPLOYED)
+            await self.start_worker()
+        else:
+            await self.right_agent()
+        return {"ok": True, "mission": mission}
+
     async def solve(self) -> dict:
         """Instruqt's Solve for me: HQ patches and deploys this Mission's TODO, and the Mission
         counts as done. The page stays on this Mission; the learner's Check moves them on."""
@@ -902,6 +931,7 @@ async def state():
             "agent_busy": lab.agent_busy, "crash": lab.plain.crash,
             "flaky": lab.provider.flaky, "provider_errors": lab.provider.errors,
             "deploy_message": lab.deploy_message, "model": MODEL, "nav": NAV,
+            "names": [m.name for m in engine.missions.values()],
             # The sandbox's clock: countdowns use it, not the learner's possibly different one.
             "now": datetime.now(timezone.utc).isoformat(), "healed": lab.healed, "agent_error": lab.agent_error,
             **lab.code_state()}
@@ -939,7 +969,7 @@ async def service(body: Running):
 @app.post("/api/cache")
 async def cache(body: Running):
     lab.prod.cache_up = body.running
-    lab.prod.services["price-cache"] = ["warn", "up · still stale"] if body.running else ["down", "unreachable"]
+    lab.prod.services["price-cache"] = ["warn", "still stale"] if body.running else ["down", "unreachable"]
     if not body.running:
         engine.flag("broke")
     return {"ok": True}
@@ -962,6 +992,12 @@ async def mission(body: MissionBody):
     if body.mission not in MISSIONS:
         raise HTTPException(400, "No such Mission.")
     return await act(lab.goto, body.mission)
+
+
+@app.post("/api/jump")
+async def jump(body: MissionBody):
+    """A Mission's number box in the Mission panel."""
+    return await act(lab.jump, body.mission)
 
 
 @app.post("/api/solve")
