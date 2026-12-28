@@ -224,7 +224,7 @@ const MISSIONS = {
   approve: {
     situation: "payments-api is down. The agent wants to restart it, and it must ask you first. Then you crash the agent mid-wait to see if your approval survives.",
     goal: "The agent waits for your approval before it restarts anything, even if its service stops while it waits.",
-    lesson: "A risky tool waits on <code>workflow.wait_condition</code> until an Update brings a decision. You stopped the agent mid-wait and the approval was still there: the wait lives in Temporal, not in the agent's process, so a crash or a deploy loses nothing.",
+    lesson: "A risky tool waits on <code>workflow.wait_condition</code> until an Update brings a decision. You stopped the agent mid-wait and the approval was still there: the wait lives in Temporal, outside the agent's process, so a crash or a deploy loses nothing.",
     chips: () => (S.deployed && !has("chat") ? ["payments-api is throwing 500s. Fix it."] : []),
     steps: () => [EDIT(), DEPLOY(), CHIP("chat"), SEE(),
       { key: "stop", el: () => $("svc-btn"), tip: "Crash test: stop the agent while it waits for you. Will the approval survive?", ready: P, done: () => has("stopped") },
@@ -369,7 +369,7 @@ function renderProd() {
   if ($("services").dataset.html !== html0) { $("services").innerHTML = html0; $("services").dataset.html = html0; }
   lastServices = svcs;
   const c = [];
-  if (S.key === "long") c.push(`<div class="ctl"><span class="lbl">incident</span><button id="flood" type="button" class="btn" ${has("chat") && !has("flooded") && !S.busy ? "" : "disabled"}>Simulate 3 hours</button></div>`);
+  if (S.key === "long") c.push(`<div class="ctl"><button id="flood" type="button" class="btn" ${has("chat") && !has("flooded") && !S.busy ? "" : "disabled"}>Simulate 3 hours</button></div>`);
   const html = c.join("");
   if ($("controls").dataset.html !== html) { $("controls").innerHTML = html; $("controls").dataset.html = html; }
 }
@@ -395,13 +395,13 @@ function renderChat() {
   });
   // Thinking dots only while the LLM works: a tool waiting on your approval isn't thinking.
   const typing = i && i.thinking && !P() && !i.question;
-  if (typing) html += `<div class="msg-row from-agent"><div class="bubble"><span class="typing"><span></span><span></span><span></span></span></div></div>`;
+  if (typing) html += `<div class="msg-row from-agent"><div class="bubble"><span class="typing">Thinking…</span></div></div>`;
   if (!S.worker) html += `<div class="sys">${S.kind === "plain" ? (S.crash ? "The agent crashed. Nothing restarts it." : "The agent is stopped. What it knew was in that process.") : "The agent is stopped. Its Workflow is safe in Temporal."}</div>`;
   // A won Mission says what it taught right in the chat; Instruqt's Check moves the learner on.
   const won = S.done.includes(S.mission);
   if (won) {
     const how = (S.skipped || []).includes(S.mission) ? "solved for you. HQ deployed the fix." : "complete.";
-    const then = !ownNav() ? "Click Check below to go on." : S.mission < S.last ? "Click Next mission." : "That was the last Mission. Well done.";
+    const then = !ownNav() ? "Click Check below to go on." : S.mission < S.last ? "Click Next mission." : "That was the last Mission.";
     html += `<div class="sys win"><b>Mission ${S.mission} ${how}</b> ${lesson()} <b>${then}</b></div>`;
   }
   if (hint && !won) html += `<div class="sys hint"><b>Hint.</b> ${esc(hint.hint)}${hint.solution ? `<br><b>HQ's fix:</b> <code class="fix">${esc(hint.solution)}</code>` : ""}</div>`;
@@ -432,7 +432,7 @@ function renderInbox() {
     return;
   }
   const left = secondsLeft(p);
-  const levels = p.levels.length > 1 ? `<div class="chain">${p.levels.map((w) => `<span class="${w === p.approver ? "cur" : p.levels.indexOf(w) < p.levels.indexOf(p.approver) ? "ok" : ""}">${esc(w)}</span>`).join("→")}</div>` : "";
+  const levels = p.levels.length > 1 ? `<div class="chain">${p.levels.map((w) => `<span class="${w === p.approver ? "cur" : p.levels.indexOf(w) < p.levels.indexOf(p.approver) ? "ok" : ""}">${esc(w)}${p.levels.indexOf(w) < p.levels.indexOf(p.approver) ? " approved" : ""}</span>`).join("<span>then</span>")}</div>` : "";
   const asleep = S.key === "timeout" && p.approver === "on-call";
   const html = `<div class="card">
     <div class="act">${esc(p.summary)}</div>
@@ -480,10 +480,11 @@ function renderBar() {
   $("solve").hidden = won;
   $("hint").hidden = won || !S.todo;
   $("solve").disabled = busy;
-  $("solve").textContent = Date.now() < solveArmed ? "Click again to solve" : "Solve for me";
+  // A Mission with no code has nothing to solve: the same button skips it.
+  $("solve").textContent = Date.now() < solveArmed ? (S.todo ? "Click again to solve" : "Click again to skip") : S.todo ? "Solve for me" : "Skip this Mission";
   $("next").hidden = S.mission >= S.last;
   $("next").disabled = !won || busy;
-  $("next").title = won ? "" : "Finish this Mission first, or use Solve for me.";
+  $("next").title = won ? "" : `Finish this Mission first, or ${S.todo ? "use Solve for me" : "skip it"}.`;
 }
 
 function render() {
